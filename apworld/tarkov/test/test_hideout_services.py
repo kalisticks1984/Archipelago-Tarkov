@@ -1,5 +1,6 @@
 from ..data import load_data
-from ..items import STATION_BASE_LEVELS, STATION_ITEMS, SUPPLIES_ITEM, item_table
+from ..items import STATION_ITEMS, SUPPLIES_ITEM
+from ..merchant import line_items
 from .bases import TarkovTestBase
 
 
@@ -7,69 +8,17 @@ def _pool_names(world_test) -> list:
     return [item.name for item in world_test.multiworld.itempool if item.player == world_test.player]
 
 
-class TestStationData(TarkovTestBase):
-    def test_one_item_per_level(self) -> None:
-        hideout = load_data()["hideout"]
-        for area, name in STATION_ITEMS.items():
-            levels = [h["level"] for h in hideout if h["area"] == area]
-            self.assertEqual(item_table[name].params["count"], len(levels), name)
-            self.assertEqual(STATION_BASE_LEVELS[area], min(levels) - 1, name)
-        self.assertEqual(set(STATION_ITEMS), {h["area"] for h in hideout})
+class TestNoHideoutInPool(TarkovTestBase):
+    """The hideout is fully built when a profile links: no hideout checks, station items or supplies."""
 
-
-class TestStationItems(TarkovTestBase):
-    """Default: hideout checks on, hideout_levels items."""
-
-    def test_pool_has_one_item_per_hideout_check(self) -> None:
-        pool = _pool_names(self)
-        for area, name in STATION_ITEMS.items():
-            self.assertEqual(pool.count(name), sum(1 for h in self.world.hideout_checks if h["area"] == area), name)
-        self.assertEqual(pool.count(SUPPLIES_ITEM), 10)
-        data = self.world.fill_slot_data()
-        self.assertEqual(data["hideout_levels"], "items")
-        self.assertEqual(data["hideout_supplies"], 10)
-
-    def test_level_rules(self) -> None:
-        req = self.world.requirements.hideout_level(10, 2)
-        self.assertIn((10, 1), req.stations)
-        self.assertEqual(self.world.requirements.hideout_level(10, 1).stations, frozenset())
-        # A prerequisite station must be working: Generator level 1 needs one Progressive Generator.
-        h = next(h for h in load_data()["hideout"] if [4, 1] in h["prereq_areas"])
-        self.assertIn((4, 1), self.world.requirements.hideout_level(h["area"], h["level"]).stations)
-
-
-class TestStationRulesWithState(TarkovTestBase):
-    options = {"quest_mode": "vanilla"}
-
-    def test_workbench_two_needs_one_item(self) -> None:
-        workbench = STATION_ITEMS[10]
-        location = self.multiworld.get_location("Hideout - Workbench Level 2", self.player)
-        everything = self.multiworld.get_all_state(False)
-        self.assertTrue(location.can_reach(everything))
-        while everything.has(workbench, self.player):
-            item = next(i for i in self.multiworld.itempool if i.player == self.player and i.name == workbench
-                        and everything.prog_items[self.player][workbench] > 0)
-            everything.remove(item)
-        self.assertFalse(location.can_reach(everything))
-
-
-class TestBuiltLevels(TarkovTestBase):
-    options = {"hideout_levels": "built", "hideout_supplies": 0}
-
-    def test_no_station_items(self) -> None:
+    def test_nothing_hideout(self) -> None:
         pool = _pool_names(self)
         self.assertFalse(set(STATION_ITEMS.values()) & set(pool))
         self.assertNotIn(SUPPLIES_ITEM, pool)
-        self.assertEqual(self.world.fill_slot_data()["hideout_levels"], "built")
-        self.assertEqual(self.world.requirements.hideout_level(10, 2).stations, frozenset())
-
-
-class TestNoHideoutChecks(TarkovTestBase):
-    options = {"quest_mode": "vanilla", "hideout_checks": False}
-
-    def test_items_mode_needs_hideout_checks(self) -> None:
-        self.assertFalse(set(STATION_ITEMS.values()) & set(_pool_names(self)))
-        self.assertEqual(self.world.fill_slot_data()["hideout_levels"], "built")
+        self.assertNotIn("Flea Market Access", pool)
+        hideout_names = {h["name"] for h in load_data()["hideout"]}
+        self.assertFalse(hideout_names & {loc.name for loc in self.multiworld.get_locations(self.player)})
+        self.assertEqual(self.world.fill_slot_data()["hideout_levels"], "maxed")
 
 
 class TestServiceOptions(TarkovTestBase):
@@ -93,3 +42,54 @@ class TestServiceDefaults(TarkovTestBase):
         self.assertTrue(data["post_raid_healing"])
         self.assertFalse(data["trader_barters"])
         self.assertEqual(data["kit_grace_raids"], 5)
+
+
+class TestMerchantBundles(TarkovTestBase):
+    """Contracts (default): no trader items; the merchant's unlocks, in weapon class bundles."""
+
+    def test_pool_and_slot_data(self) -> None:
+        pool = _pool_names(self)
+        self.assertFalse({t["name"] for t in load_data()["traders"]} & set(pool), "no trader items with contracts")
+        merchant = self.world.fill_slot_data()["merchant"]
+        m = load_data()["merchant"]
+        self.assertIn(merchant["starter"], {g["tpl"] for g in m["guns"] if g["class"] == "pistol"})
+        names = line_items()
+        for key, steps in merchant["lines"].items():
+            self.assertEqual(pool.count(names[key]), len(steps), key)
+        # Every gun but the starter is unlocked by the end.
+        guns = {t for k, steps in merchant["lines"].items() if k.startswith("weapons:") for step in steps for t in step}
+        self.assertEqual(guns | {merchant["starter"]}, {g["tpl"] for g in m["guns"]})
+        self.assertFalse(any(k.startswith("weapon:") for k in merchant["lines"]))
+        for line in ("meds", "armor", "helmets", "carry", "food", "attachments", "keys", "stims"):
+            self.assertIn(line, merchant["lines"])
+        self.assertEqual([t for step in merchant["lines"]["stims"] for t in step], m["stims"])
+        self.assertEqual(merchant["lines"]["meds"][0][0], m["meds"][0], "CMS first")
+
+
+class TestMerchantIndividual(TarkovTestBase):
+    options = {"weapon_unlocks": "individual", "contract_count": 200, "extracts_per_map": 3}
+
+    def test_one_item_per_gun(self) -> None:
+        merchant = self.world.fill_slot_data()["merchant"]
+        m = load_data()["merchant"]
+        singles = {k for k in merchant["lines"] if k.startswith("weapon:")}
+        self.assertEqual(len(singles), len(m["guns"]) - 1)
+        pool = _pool_names(self)
+        names = line_items()
+        self.assertEqual(pool.count(names[f"weapon:{m['guns'][-1]['tpl']}"]),
+                         0 if m["guns"][-1]["tpl"] == merchant["starter"] else 1)
+
+
+class TestMerchantSmallGame(TarkovTestBase):
+    """Few checks: the lines take bigger steps, but every gun and stock item is still unlocked by the end."""
+    options = {"contract_count": 40, "kill_milestones": "off", "boss_checks": False, "craftsanity": False}
+
+    def test_steps_merged(self) -> None:
+        merchant = self.world.fill_slot_data()["merchant"]
+        m = load_data()["merchant"]
+        total = sum(len(steps) for steps in merchant["lines"].values())
+        locations = sum(1 for loc in self.multiworld.get_locations(self.player) if loc.address is not None)
+        self.assertLessEqual(total, locations)
+        for line in ("meds", "keys"):
+            sold = {t for step in merchant["lines"].get(line, []) for t in step} | set(merchant["free"])
+            self.assertTrue(set(m[line]) <= sold, line)

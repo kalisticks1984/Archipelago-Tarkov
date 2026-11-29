@@ -96,8 +96,6 @@ public static class PatchInstaller
             new InsurancePricePatch(),
             new HealPatch(),
             new KeepGearPatch(),
-            new UpgradeCompletePatch(),
-            new UpgradeStartPatch(),
         ];
 
         foreach (var patch in patches)
@@ -461,16 +459,16 @@ public class TraderAssortPatch : AbstractPatch
                 MerchantRequest? request = null;
                 lock (session)
                 {
-                    if (Contracts.Instance?.For(__0.ToString()) is { } set && manager.Game.Pmc(__0.ToString()) is { } pmc)
+                    if (Contracts.Instance?.For(__0.ToString()) is not null && session.MerchantPlan is { } plan
+                        && manager.Game.Pmc(__0.ToString()) is { } pmc)
                     {
-                        request = new MerchantRequest(pmc, session.UnlockedTraders.ToHashSet(), set, session.ShopMode,
-                            session.ShopEveryRestock, session.ShopSeed, session.ShopStock, !session.BartersRemoved);
+                        request = new MerchantRequest(pmc, plan, session.MerchantReceived(), session.IsMapUnlocked("labs"));
                     }
                 }
 
                 // Vanilla quest mode: the Archipelago trader only insures and heals.
                 __result = request != null
-                    ? manager.Merchant.Build(request, __result, manager.Data, manager.Shops)
+                    ? manager.Merchant.Build(request, __result, manager.Data)
                     : new TraderAssort { Items = [], BarterScheme = new(), LoyalLevelItems = new(), NextResupply = __result.NextResupply };
                 return;
             }
@@ -580,10 +578,27 @@ public class TakeProductionPatch : AbstractPatch
                 }
             } while (grew);
 
+            // The first product root stays where SPT put it, as the craft's Archipelago item; the rest goes.
+            var keep = LootStandIns.CraftsReady && __state.Craft.StandIn.Length == 24
+                ? items.FirstOrDefault(i => removed.Contains(i.Id.ToString()) && i.Template.ToString() == __state.Craft.Product
+                                            && (i.ParentId is null || !removed.Contains(i.ParentId)))
+                : null;
+            if (keep is not null)
+            {
+                removed.Remove(keep.Id.ToString());
+                keep.Template = new MongoId(__state.Craft.StandIn);
+                keep.Upd = new Upd { StackObjectsCount = 1, SpawnedInSession = true };
+            }
+
             items.RemoveAll(i => removed.Contains(i.Id.ToString()));
             if (__result.ProfileChanges?.TryGetValue(__2, out var change) == true && change?.Items?.NewItems is { } newItems)
             {
                 newItems.RemoveAll(i => removed.Contains(i.Id.ToString()));
+                if (keep is not null && newItems.FirstOrDefault(i => i.Id == keep.Id) is { } shown)
+                {
+                    shown.Template = keep.Template;
+                    shown.Upd = keep.Upd;
+                }
             }
 
             lock (__state.Session)

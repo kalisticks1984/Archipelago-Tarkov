@@ -10,8 +10,9 @@ class TestDefault(TarkovTestBase):
 
     def test_progression_in_pool(self) -> None:
         pool = {item.name for item in self.multiworld.itempool if item.player == self.player}
-        for name in ("Customs Access", "Woods Access", "The Lab Access", "Skier", "Jaeger", "Flea Market Access"):
+        for name in ("Customs Access", "Woods Access", "The Lab Access", "Skier", "Jaeger"):
             self.assertIn(name, pool)
+        self.assertNotIn("Flea Market Access", pool)
         self.assertNotIn("Ground Zero Access", pool)
         self.assertNotIn("Prapor", pool)
 
@@ -54,16 +55,14 @@ class TestDefault(TarkovTestBase):
 class TestWeaponParts(TarkovTestBase):
     options = {"quest_mode": "vanilla", "starting_map": "customs", "level_pacing": "fast"}
 
-    def test_gunsmith_needs_flea_or_traders(self) -> None:
+    def test_gunsmith_needs_the_parts_traders(self) -> None:
+        # The Flea Market is always closed: late weapon builds need the traders that sell the parts.
         name = "Mechanic - Gunsmith - Part 7"
-        everything_but = ["Flea Market Access", "Skier", "Peacekeeper", "Jaeger"]
-        state = self.multiworld.get_all_state()
-        for item in everything_but:
-            state.remove(self.world.create_item(item))
         location = self.multiworld.get_location(name, self.player)
-        self.assertFalse(location.can_reach(state))
-        state.collect(self.world.create_item("Flea Market Access"))
+        state = self.multiworld.get_all_state()
         self.assertTrue(location.can_reach(state))
+        state.remove(self.world.create_item("Jaeger"))
+        self.assertFalse(location.can_reach(state))
 
     def test_first_gunsmith_needs_only_mechanic(self) -> None:
         # Gunsmith - Part 1 follows Saving the Mole, Mechanic's Ground Zero intro quest
@@ -74,12 +73,12 @@ class TestWeaponParts(TarkovTestBase):
 
 
 class TestLabKeycard(TarkovTestBase):
-    options = {"quest_mode": "vanilla", "starting_map": "customs", "lock_flea_market": True}
+    options = {"quest_mode": "vanilla", "starting_map": "customs"}
 
     def test_lab_extract_needs_keycard_source(self) -> None:
         location = self.multiworld.get_location("The Lab - Extraction 1", self.player)
         state = self.multiworld.get_all_state()
-        for item in ("Mechanic", "Therapist", "Flea Market Access"):
+        for item in ("Mechanic", "Therapist"):
             if state.has(item, self.player):
                 state.remove(self.world.create_item(item))
         self.assertFalse(location.can_reach(state), "The Lab without any keycard source")

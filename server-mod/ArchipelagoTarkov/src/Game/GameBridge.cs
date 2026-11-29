@@ -710,139 +710,53 @@ public class GameBridge(
 
     /// <summary>Write the SPT profile to disk. Returns false if that failed.</summary>
     /// <summary>
-    /// hideout_levels: items. Raise a station to <paramref name="target"/> (built before, items arrived since) the way
-    /// finishing its upgrade does, bonuses and stash size included. Returns how many levels were applied.
+    /// Build every hideout area to its last level, the way finishing each upgrade does (bonuses, stash size, the
+    /// emergency wall). Returns how many levels were built (0 when the hideout is already complete).
     /// </summary>
-    public int ApplyHideoutLevels(string profileId, int areaType, int target)
+    public int MaxHideout(string profileId)
     {
         var pmc = Pmc(profileId);
-        var area = pmc?.Hideout?.Areas?.FirstOrDefault(a => (int?)a.Type == areaType);
-        if (pmc is null || area is null)
+        if (pmc?.Hideout?.Areas is null)
         {
             return 0;
         }
 
-        var applied = 0;
         var sessionId = new MongoId(profileId);
-        while ((area.Level ?? 0) < target && applied < 10)
+        var built = 0;
+        foreach (var dbArea in hideoutTable.Areas)
         {
-            var before = area.Level ?? 0;
-            Patches.UpgradeCompletePatch.Applying = true;
-            try
+            if (dbArea.Type is not { } type || dbArea.Stages is null || dbArea.IsEnabled == false)
             {
+                continue;
+            }
+
+            var area = pmc.Hideout.Areas.FirstOrDefault(a => a.Type == type);
+            if (area is null)
+            {
+                continue;
+            }
+
+            var top = dbArea.Stages.Keys.Select(k => int.TryParse(k, out var n) ? n : 0).DefaultIfEmpty(0).Max();
+            var guard = 0;
+            while ((area.Level ?? 0) < top && guard++ < 10)
+            {
+                var before = area.Level ?? 0;
                 hideoutController.UpgradeComplete(pmc, new SPTarkov.Server.Core.Models.Eft.Hideout.HideoutUpgradeCompleteRequestData
                 {
                     Action = "HideoutUpgradeComplete",
-                    AreaType = (HideoutAreas)areaType,
+                    AreaType = type,
                 }, sessionId, eventOutputHolder.GetOutput(sessionId));
-            }
-            finally
-            {
-                Patches.UpgradeCompletePatch.Applying = false;
-            }
+                if ((area.Level ?? 0) <= before)
+                {
+                    break;
+                }
 
-            if ((area.Level ?? 0) <= before)
-            {
-                logger.Warning($"[Archipelago] could not apply hideout area {areaType} level {before + 1}.");
-                break;
+                built++;
             }
-
-            applied++;
         }
 
-        return applied;
+        return built;
     }
-
-    /// <summary>
-    /// Hideout Supplies: the materials (found in raid) for the cheapest upgrade the player can build next, preferring
-    /// one whose other stations are already there. <paramref name="upgrade"/> is "area:level", or null if none is left.
-    /// </summary>
-    public List<Item> CreateHideoutSupplies(PmcData pmc, ProfileState state, bool stationItems, out string? upgrade,
-        out string description)
-    {
-        upgrade = null;
-        description = "";
-        var levels = new Dictionary<int, int>();
-        foreach (var a in pmc.Hideout?.Areas ?? [])
-        {
-            if (a.Type is { } t)
-            {
-                levels[(int)t] = a.Level ?? 0;
-            }
-        }
-
-        SupplyPick? best = null;
-        foreach (var area in hideoutTable.Areas)
-        {
-            if (area.Type is null || area.Stages is null || area.IsEnabled == false)
-            {
-                continue;
-            }
-
-            var type = (int)area.Type.Value;
-            if (!levels.TryGetValue(type, out var current))
-            {
-                continue;
-            }
-
-            var next = Math.Max(current, stationItems ? state.HideoutBuilt.GetValueOrDefault(type) : 0) + 1;
-            if (!area.Stages.TryGetValue(next.ToString(), out var stage) || stage.Requirements is null
-                || state.SuppliedUpgrades.Contains($"{type}:{next}"))
-            {
-                continue;
-            }
-
-            var items = stage.Requirements.Where(r => r.Type == "Item" && (r.Count ?? 0) > 0)
-                .Select(r => (r.TemplateId, r.Count!.Value)).ToList();
-            if (items.Count == 0)
-            {
-                continue;
-            }
-
-            var ready = stage.Requirements.Where(r => r.Type == "Area" && r.AreaType is not null)
-                .All(r => levels.GetValueOrDefault(r.AreaType!.Value) >= (r.RequiredLevel ?? 0));
-            var cost = items.Sum(i => handbookHelper.GetTemplatePrice(i.TemplateId) * i.Item2);
-            if (best is null || (ready && !best.Ready) || (ready == best.Ready && cost < best.Cost))
-            {
-                best = new SupplyPick(type, next, ready, cost, items);
-            }
-        }
-
-        if (best is null)
-        {
-            return [];
-        }
-
-        upgrade = $"{best.Area}:{best.Level}";
-        var result = new List<Item>();
-        var parts = new List<string>();
-        foreach (var (tpl, count) in best.Items)
-        {
-            var created = lootPools.CreateItem(tpl, count);
-            foreach (var item in created)
-            {
-                item.Upd ??= new Upd();
-                item.Upd.SpawnedInSession = true; // hideout upgrades take found-in-raid items
-            }
-
-            result.AddRange(created);
-            parts.Add($"{count}x {itemHelper.GetItemName(tpl)}");
-        }
-
-        description = $"the materials for {AreaName(best.Area)} level {best.Level} ({string.Join(", ", parts)})";
-        return result;
-    }
-
-    private sealed record SupplyPick(int Area, int Level, bool Ready, double Cost, List<(MongoId Tpl, int Count)> Items);
-
-    /// <summary>A hideout area's name as the game shows it (the data table's station names).</summary>
-    public string AreaName(int area)
-    {
-        var def = SessionManagerData()?.Items.FirstOrDefault(d => d.Kind == "station" && (int)d.Num("area") == area);
-        return def is not null && def.Name.StartsWith("Progressive ") ? def.Name["Progressive ".Length..] : ((HideoutAreas)area).ToString();
-    }
-
-    private static TarkovData? SessionManagerData() => Session.SessionManager.Instance?.Data;
 
     public bool Save(string profileId)
     {

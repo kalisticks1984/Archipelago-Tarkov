@@ -78,7 +78,8 @@ public sealed partial class ApSession
 
     /// <summary>Main traders whose item has been received (their keys).</summary>
     public IReadOnlySet<string> UnlockedTraders => _unlockedTraders;
-    public bool FleaLocked => Active && State.SlotFlag("lock_flea_market", true) && !_fleaUnlocked;
+    /// <summary>The Flea Market is always closed for a linked profile.</summary>
+    public bool FleaLocked => Active;
     public bool DeathLinkEnabled => Active && State.SlotFlag("death_link");
 
     // ------------------------------------------------------------------ lootsanity
@@ -763,7 +764,7 @@ public sealed partial class ApSession
             if (!ProfileChangesPaused)
             {
                 ApplyDeferred();
-                ApplyStationLevels();
+                MaxHideout();
             }
 
             if (State.StartingKitPending == "extra")
@@ -1344,11 +1345,9 @@ public sealed partial class ApSession
             case "flea":
                 Announce($"Received Flea Market Access {from}. The Flea Market opens at the usual level.");
                 break;
-            case "station":
-                ReceiveStation(def, from, startingItem);
-                break;
-            case "supplies":
-                SendSupplies(def, from);
+            case "unlock":
+            case "stock":
+                ReceiveMerchantUnlock(def, from, startingItem);
                 break;
             case "xp":
             case "rep":

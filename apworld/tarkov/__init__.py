@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict, List
+from typing import Optional, Any, Callable, Dict, List
 
 from BaseClasses import CollectionState, Item, ItemClassification, Location, LocationProgressType, Region, Tutorial
 from Options import OptionError
@@ -10,16 +10,18 @@ from worlds.AutoWorld import WebWorld, World
 
 from .contracts import Contract, write_contracts
 from .data import load_data
-from .items import (FILLER_WEIGHTS, FLEA_ITEM, GAME_NAME, MAP_ITEMS, STATION_ITEMS, SUPPLIES_ITEM, TRADER_ITEMS,
-                    TRAP_ITEMS, TarkovItem, item_name_groups, item_name_to_id, item_table)
-from .logic import (ALL_MAPS, FLEA_MIN_LEVEL, LAB_KEYCARD_SOURCES, WEAPON_PARTS_TRADERS, Requirement, RequirementBuilder,
+from .items import (FILLER_WEIGHTS, GAME_NAME, MAP_ITEMS, TRADER_ITEMS, TRAP_ITEMS, TarkovItem, item_name_groups,
+                    item_name_to_id, item_table)
+from .merchant import MerchantPlan, line_items, plan as plan_merchant
+from .logic import (ALL_MAPS, LAB_KEYCARD_SOURCES, WEAPON_PARTS_TRADERS, Requirement, RequirementBuilder,
                     maps_needed_for_level)
-from .options import (LOOT_CATEGORY_KEYS, SHORT_KILL_LIMITS, Goal, HideoutLevels, KillMilestones, QuestMode,
+from .options import (LOOT_CATEGORY_KEYS, SHORT_KILL_LIMITS, Goal, KillMilestones, QuestMode, WeaponUnlocks,
                       ShopRandomizer, StartingMap, StartingTraders, TarkovOptions)
 
 logger = logging.getLogger("Escape from Tarkov")
 
 DATA_VERSION = 1
+WORKBENCH = 10  # hideout area type: craftsanity is the Workbench's recipes
 
 STARTING_MAP_KEYS = {
     StartingMap.option_ground_zero: "groundzero",
@@ -109,7 +111,6 @@ class TarkovWorld(World):
     item_name_groups = item_name_groups
     location_name_groups = {
         "Quests": {q["location_name"] for q in load_data()["quests"] if q["check"]},
-        "Hideout": {h["name"] for h in load_data()["hideout"]},
         "Extractions": {e["name"] for e in load_data()["extracts"]},
         "Kills": {k["name"] for k in load_data()["kills"]},
         "Bosses": {b["name"] for b in load_data()["bosses"]},
@@ -126,7 +127,8 @@ class TarkovWorld(World):
         self.start_map: str = "groundzero"
         self.start_traders: List[str] = []
         self.quest_checks: List[dict] = []
-        self.hideout_checks: List[dict] = []
+        self.hideout_checks: List[dict] = []  # always empty: the hideout is fully built when a profile links
+        self.merchant: Optional[MerchantPlan] = None
         self.extract_checks: List[dict] = []
         self.kill_checks: List[dict] = []
         self.boss_checks: List[dict] = []
@@ -139,10 +141,12 @@ class TarkovWorld(World):
     # ------------------------------------------------------------------ generation steps
     def generate_early(self) -> None:
         self.start_map = STARTING_MAP_KEYS[self.options.starting_map.value]
-        self.requirements = RequirementBuilder(station_items=self.station_items)
+        self.requirements = RequirementBuilder()
 
         mode = self.options.starting_traders.value
-        if mode == StartingTraders.option_prapor_and_therapist:
+        if self.contracts_mode:
+            self.start_traders = []  # every trader but the Archipelago one stays locked
+        elif mode == StartingTraders.option_prapor_and_therapist:
             self.start_traders = ["prapor", "therapist"]
         else:
             count = 2 if mode == StartingTraders.option_random_two else 1
@@ -158,10 +162,11 @@ class TarkovWorld(World):
                 continue
             if self.requirements.quest(q["id"]).level > max_level:
                 continue
+            # The Flea Market is always closed: late weapon builds need the traders' own parts.
+            if self.requirements.quest(q["id"]).weapon_parts and self.shops_randomized:
+                continue
             self.quest_checks.append(q)
 
-        if self.options.hideout_checks:
-            self.hideout_checks = list(data["hideout"])
 
         per_map = self.options.extracts_per_map.value
         self.extract_checks = [e for e in data["extracts"] if e["count"] <= per_map]
@@ -177,7 +182,12 @@ class TarkovWorld(World):
         self.loot_checks = [r for r in data["loot"] if r["category"] in categories]
         if self.options.craftsanity:
             # Recipes unlocked by a vanilla quest can't be crafted when those quests are switched off.
-            self.craft_checks = [c for c in data["crafts"] if not (self.contracts_mode and c["quest"])]
+            # A recipe unlocked by a quest that can't be done (switched off with contracts, or a late weapon build with
+            # randomized shops and no Flea Market) can't be crafted.
+            self.craft_checks = [c for c in data["crafts"]
+                                 if c["area"] == WORKBENCH and not (c["quest"] and (
+                                     self.contracts_mode
+                                     or (self.shops_randomized and self.requirements.quest(c["quest"]).weapon_parts)))]
         self.shop_seed = self.random.getrandbits(31)
         if self.contracts_mode:
             self.contracts = write_contracts(self.random, self.options.contract_count.value, self.start_map)
@@ -198,19 +208,10 @@ class TarkovWorld(World):
                 self.extract_checks = [e for e in data["extracts"] if e["count"] <= 1]
                 logger.warning(f"Escape from Tarkov ({self.player_name}): too few checks are reachable at the start; "
                                f"enabling one extraction check per map.")
-            if not self.hideout_checks:
-                self.hideout_checks = list(data["hideout"])
-                logger.warning(f"Escape from Tarkov ({self.player_name}): too few checks are reachable at the start; "
-                               f"enabling hideout checks.")
 
     @property
     def contracts_mode(self) -> bool:
         return self.options.quest_mode == QuestMode.option_archipelago_contracts
-
-    @property
-    def station_items(self) -> bool:
-        """Hideout levels come as progressive items (they need hideout checks: building is how levels are sent)."""
-        return bool(self.options.hideout_checks) and self.options.hideout_levels == HideoutLevels.option_items
 
     @property
     def goal_key(self) -> str:
@@ -221,8 +222,8 @@ class TarkovWorld(World):
         return self.options.shop_randomizer != ShopRandomizer.option_vanilla
 
     def craft_requirement(self, craft: dict) -> Requirement:
-        """The station level (with everything it needs) and, for quest-unlocked recipes, that quest."""
-        req = self.requirements.station_active(craft["area"], craft["level"])
+        """The hideout is fully built: only a quest that unlocks the recipe."""
+        req = Requirement()
         if craft["quest"]:
             req = req.merge(self.requirements.quest(craft["quest"]))
         return req
@@ -232,8 +233,7 @@ class TarkovWorld(World):
         pacing = self.options.level_pacing.value
 
         def ok(req: Requirement) -> bool:
-            parts_ok = (not req.weapon_parts or not self.options.lock_flea_market.value
-                        or (not self.shops_randomized and WEAPON_PARTS_TRADERS <= traders))
+            parts_ok = not req.weapon_parts or (not self.shops_randomized and WEAPON_PARTS_TRADERS <= traders)
             keycard_ok = frozenset({"labs"}) not in req.clauses  # never true at the start: The Lab is not a start map
             return (req.traders <= traders
                     and not any(count > 0 for _, count in req.stations)
@@ -310,13 +310,8 @@ class TarkovWorld(World):
             if key != self.start_map:
                 pool.append(self.create_item(name))
         for key, name in TRADER_ITEMS.items():
-            if key not in self.start_traders:
+            if key not in self.start_traders and not self.contracts_mode:
                 pool.append(self.create_item(name))
-        if self.options.lock_flea_market:
-            pool.append(self.create_item(FLEA_ITEM))
-        if self.station_items:
-            for h in self.hideout_checks:
-                pool.append(self.create_item(STATION_ITEMS[h["area"]]))
 
         total_locations = (len(self.quest_checks) + len(self.hideout_checks) + len(self.extract_checks)
                            + len(self.kill_checks) + len(self.boss_checks) + len(self.loot_checks)
@@ -326,11 +321,15 @@ class TarkovWorld(World):
         if len(pool) > total_locations - loot_excluded:
             raise OptionError(f"Escape from Tarkov ({self.player_name}): {total_locations - loot_excluded} checks are "
                               f"not enough for {len(pool)} required items. Enable more checks.")
+        if self.contracts_mode:
+            # The Archipelago merchant's unlocks: they need checks that can hold useful items.
+            room = total_locations - loot_excluded - len(pool)
+            self.merchant = plan_merchant(self.random, self.options.weapon_unlocks == WeaponUnlocks.option_individual,
+                                          room, self.player_name)
+            names = line_items()
+            for key, steps in self.merchant.lines.items():
+                pool += [self.create_item(names[key]) for _ in steps]
         remaining = total_locations - len(pool)
-        supplies = min(self.options.hideout_supplies.value, max(0, remaining - loot_excluded))
-        for _ in range(supplies):
-            pool.append(self.create_item(SUPPLIES_ITEM))
-        remaining -= supplies
         trap_count = 0
         if TRAP_ITEMS and self.options.trap_percentage.value:
             trap_count = remaining * self.options.trap_percentage.value // 100
@@ -353,8 +352,8 @@ class TarkovWorld(World):
         clause_items = [[MAP_ITEMS[m] for m in sorted(clause)] for clause in req.clauses]
         maps_needed = maps_needed_for_level(req.level, self.options.level_pacing.value)
         all_map_items = list(MAP_ITEMS.values())
-        flea_locked = bool(self.options.lock_flea_market.value)
-        needs_parts = req.weapon_parts and flea_locked
+        # The Flea Market is always closed for linked profiles.
+        needs_parts = req.weapon_parts
         # Randomized shops may not sell the parts: then only the Flea Market can be counted on.
         shops_random = self.shops_randomized
         parts_traders = [TRADER_ITEMS[t] for t in sorted(WEAPON_PARTS_TRADERS)]
@@ -362,24 +361,20 @@ class TarkovWorld(World):
         needs_keycard = frozenset({"labs"}) in req.clauses
         pacing = self.options.level_pacing.value
         keycard_traders = [(TRADER_ITEMS[t], maps_needed_for_level(level, pacing)) for t, level in LAB_KEYCARD_SOURCES]
-        flea_maps = maps_needed_for_level(FLEA_MIN_LEVEL, pacing)
+        contracts = self.contracts_mode
 
         def has_keycard_source(state: CollectionState) -> bool:
             for trader_item, maps in keycard_traders:
                 if state.has(trader_item, player) and state.has_from_list(all_map_items, player, maps):
                     return True
-            return (not flea_locked or state.has(FLEA_ITEM, player)) and state.has_from_list(all_map_items, player, flea_maps)
+            # With contracts the Archipelago trader sells the Lab keycard once The Lab is unlocked.
+            return contracts
 
-        stations = [(STATION_ITEMS[area], count) for area, count in sorted(req.stations) if count > 0]
 
         def rule(state: CollectionState) -> bool:
             if trader_items and not state.has_all(trader_items, player):
                 return False
-            for station, count in stations:
-                if not state.has(station, player, count):
-                    return False
-            if needs_parts and not (state.has(FLEA_ITEM, player)
-                                    or (not shops_random and state.has_all(parts_traders, player))):
+            if needs_parts and (shops_random or not state.has_all(parts_traders, player)):
                 return False
             if needs_keycard and not has_keycard_source(state):
                 return False
@@ -399,8 +394,6 @@ class TarkovWorld(World):
             self.get_location(q["location_name"]).access_rule = rule
             if self.goal_key == "quest_count":
                 self.get_location(f"{q['location_name']} (Completed)").access_rule = rule
-        for h in self.hideout_checks:
-            self.get_location(h["name"]).access_rule = self._rule(self.requirements.hideout_level(h["area"], h["level"]))
         for e in self.extract_checks:
             self.get_location(e["name"]).access_rule = self._rule(
                 Requirement(clauses=frozenset({frozenset({e["map"]})})))
@@ -458,14 +451,15 @@ class TarkovWorld(World):
             "shop_reshuffle": self.options.shop_reshuffle.current_key,
             "shop_stock": self.options.shop_stock.value,
             "shop_seed": self.shop_seed,
-            "lock_flea_market": bool(self.options.lock_flea_market.value),
+            "lock_flea_market": True,
             "death_link": bool(self.options.death_link.value),
             "starting_map": self.start_map,
             "starting_traders": self.start_traders,
             "starting_kit": self.options.starting_kit.current_key,
             "starting_kit_quality": self.options.starting_kit_quality.current_key,
-            "hideout_levels": "items" if self.station_items else "built",
-            "hideout_supplies": self.options.hideout_supplies.value,
+            "hideout_levels": "maxed",
+            "weapon_unlocks": self.options.weapon_unlocks.current_key,
+            "merchant": self.merchant.slot_data() if self.merchant else None,
             "kit_grace_raids": self.options.kit_grace_raids.value,
             "insurance": bool(self.options.insurance.value),
             "insurance_price": self.options.insurance_price.value,

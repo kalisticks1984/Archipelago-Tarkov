@@ -25,10 +25,10 @@ class QuestMode(Choice):
 
     archipelago_contracts: Tarkov's own quests are switched off. The Archipelago trader offers a line of contracts
     written for your seed (kill, survive, boss and hand-in jobs), ordered so the items you can receive make each one
-    possible. Every contract is a check and gives XP, roubles and standing with a main trader. Every other trader is
-    locked: the Archipelago trader sells the stock of each main trader you have received (at the loyalty your level
-    and standing give), plus a catalog of weapons, armor, meds, ammo and keys rolled every 15 minutes, in tiers
-    that open as you finish contracts. The last contract,
+    possible. Every contract is a check and gives XP and roubles. Every other trader is locked: the Archipelago trader
+    starts with a pistol (magazines and ammo), an AI-2, a bandage and a splint, and everything else it sells is
+    unlocked by items: guns (see Weapon Unlocks) and Progressive stock for ammo (per caliber), meds, armor, helmets,
+    backpacks, food, attachments, keys and stims. The last contract,
     "Kappa", needs every other contract done and rewards the Kappa container: finishing it is your goal, whatever
     Goal is set to.
     vanilla: Tarkov's own quests are checks (see Quest Traders and Max Quest Level) and Goal applies."""
@@ -103,32 +103,10 @@ class MaxQuestLevel(Range):
     default = 79
 
 
-class HideoutChecks(DefaultOnToggle):
-    """Building each hideout area level is a check."""
-    display_name = "Hideout Checks"
 
 
-class HideoutLevels(Choice):
-    """What building a hideout level does (with Hideout Checks on).
-
-    items: building a level sends its check, but the level itself comes from the multiworld: each station has a
-    "Progressive <station>" item (Progressive Workbench, Progressive Generator...), one per level. A level you have
-    built starts working, with its bonuses, once enough of its station's items have arrived; until then the station
-    stays at the level below and asks for nothing more.
-    built: building a level gives you the level and sends its check, as in the normal game."""
-    display_name = "Hideout Levels"
-    option_items = 0
-    option_built = 1
-    default = 0
 
 
-class HideoutSupplies(Range):
-    """How many "Hideout Supplies" items are in the pool. Each one sends you the materials for one hideout upgrade you
-    can build next (the cheapest one), found in raid."""
-    display_name = "Hideout Supplies"
-    range_start = 0
-    range_end = 40
-    default = 10
 
 
 class ExtractsPerMap(Range):
@@ -164,9 +142,6 @@ class BossChecks(DefaultOnToggle):
     display_name = "Boss Checks"
 
 
-class LockFleaMarket(DefaultOnToggle):
-    """The Flea Market stays banned until you find "Flea Market Access"."""
-    display_name = "Lock Flea Market"
 
 
 LOOT_CATEGORY_KEYS = ("barter", "keys", "medication", "provisions", "ammo", "weapons", "weapon_mods", "gear", "info",
@@ -195,11 +170,23 @@ class LootsanityProgression(Toggle):
     display_name = "Lootsanity Progression"
 
 
-class Craftsanity(Toggle):
-    """The first time you finish each hideout recipe is a check (about 180 recipes). That first craft gives no item,
-    only the check; every later craft of the recipe is normal. Recipes are in logic once their station level can be
-    built and any quest that unlocks them can be done."""
+class Craftsanity(DefaultOnToggle):
+    """The first time you finish each Workbench recipe is a check (65 with contracts, 84 with vanilla quests). That
+    first craft gives an Archipelago item named after the check instead of the product; later crafts are normal.
+    Your hideout is fully built when you link your profile, and every craft finishes instantly."""
     display_name = "Craftsanity"
+
+
+class WeaponUnlocks(Choice):
+    """Contracts only: how the Archipelago trader's guns are unlocked (each comes with a magazine and its basic ammo).
+
+    bundles: one item per weapon class (Assault Rifle Unlock, SMG Unlock...); each copy adds the next few guns of
+    that class.
+    individual: one item per gun (AK-74U Unlock...): about 145 items, so it needs a game with many checks."""
+    display_name = "Weapon Unlocks"
+    option_bundles = 0
+    option_individual = 1
+    default = 0
 
 
 class ShopRandomizer(Choice):
@@ -261,8 +248,9 @@ class TrapPercentage(Range):
 
 
 class StartingKit(Choice):
-    """Give your PMC a random starting kit, rolled from the seed: a weapon with magazines and matching ammo,
-    body armor, a rig, a backpack, meds, food and money (see Starting Kit Quality).
+    """Give your PMC a random starting kit, rolled from the seed: three sets of gear (each a weapon with magazines
+    and matching ammo, body armor, a helmet, a rig, a backpack, meds and food), 3 CMS, 3 Salewa and money (see
+    Starting Kit Quality).
 
     off: the normal starting stash of your SPT profile's edition.
     extra: the kit arrives as a message on top of the normal starting stash.
@@ -278,9 +266,9 @@ class StartingKit(Choice):
 class StartingKitQuality(Choice):
     """How good the random starting kit is.
 
-    scrappy: a cheap gun, light armor, little money.
-    standard: a mid-range gun, class 3 armor and a helmet now and then.
-    geared: a good gun with better ammo, class 4 armor, a helmet and more money."""
+    scrappy: cheap guns, light armor, little money.
+    standard: mid-range guns, class 3 armor.
+    geared: good guns with better ammo, class 4 armor and more money."""
     display_name = "Starting Kit Quality"
     option_scrappy = 0
     option_standard = 1
@@ -339,19 +327,16 @@ class TarkovOptions(PerGameCommonOptions):
     starting_traders: StartingTraders
     quest_traders: QuestTraders
     max_quest_level: MaxQuestLevel
-    hideout_checks: HideoutChecks
-    hideout_levels: HideoutLevels
-    hideout_supplies: HideoutSupplies
     extracts_per_map: ExtractsPerMap
     kill_milestones: KillMilestones
     boss_checks: BossChecks
     lootsanity: Lootsanity
     lootsanity_progression: LootsanityProgression
     craftsanity: Craftsanity
+    weapon_unlocks: WeaponUnlocks
     shop_randomizer: ShopRandomizer
     shop_reshuffle: ShopReshuffle
     shop_stock: ShopStock
-    lock_flea_market: LockFleaMarket
     level_pacing: LevelPacing
     trap_percentage: TrapPercentage
     starting_kit: StartingKit

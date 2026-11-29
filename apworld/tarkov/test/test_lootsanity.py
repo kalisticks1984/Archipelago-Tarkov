@@ -84,7 +84,7 @@ class TestLootsanityProgressionAllowed(TarkovTestBase):
 
 
 class TestLootsanityLabOnlyNeedsKeycard(TarkovTestBase):
-    options = {"lootsanity": ["keys"], "lock_flea_market": True}
+    options = {"quest_mode": "vanilla", "lootsanity": ["keys"]}
 
     def test_lab_key(self) -> None:
         lab_only = [r for r in load_data()["loot"] if r["category"] == "keys" and r["maps"] == ["labs"]]

@@ -53,123 +53,64 @@ public sealed partial class ApSession
         return true;
     }
 
-    // ------------------------------------------------------------------ hideout: progressive stations
-    private ItemDef? StationDef(int area) =>
-        _data.ItemsById.Values.FirstOrDefault(d => d.Kind == "station" && (int)d.Num("area") == area);
+    // ------------------------------------------------------------------ hideout: built at link
+    private bool _hideoutAnnounced;
 
-    private static string StationName(ItemDef def) => def.Name.StartsWith("Progressive ") ? def.Name["Progressive ".Length..] : def.Name;
-
-    /// <summary>The highest level of the station its received items allow.</summary>
-    public int StationAllowed(int area)
+    /// <summary>The hideout is fully built for a linked profile (both quest modes): build what is missing.</summary>
+    private void MaxHideout()
     {
-        var def = StationDef(area);
-        return def is null ? int.MaxValue : (int)def.Num("base_level") + _stationItems.GetValueOrDefault(area);
-    }
-
-    /// <summary>
-    /// A hideout upgrade finished. Records it as built (its check goes out with the others). Returns false when the
-    /// station's items don't allow the level yet: the mod applies it once they arrive.
-    /// </summary>
-    public bool AllowUpgradeComplete(int area, int level)
-    {
-        if (!StationItemsMode || !_data.HideoutLocations.ContainsKey((area, level)))
+        var built = _game.MaxHideout(ProfileId);
+        if (built > 0)
         {
-            return true;
-        }
-
-        if (State.HideoutBuilt.GetValueOrDefault(area) < level)
-        {
-            State.HideoutBuilt[area] = level;
-            _dirty = true;
             _profileChanged = true;
-        }
-
-        if (level <= StationAllowed(area))
-        {
-            return true;
-        }
-
-        var def = StationDef(area);
-        var name = def is null ? $"Area {area}" : StationName(def);
-        var needed = level - (int)(def?.Num("base_level") ?? 0);
-        Announce($"Built {name} level {level}: check sent. It starts working when you have {needed} Progressive {name} " +
-                 $"(you have {_stationItems.GetValueOrDefault(area)}). Until then the station stays at level {level - 1}.");
-        return false;
-    }
-
-    /// <summary>Refuses paying again for a level that is built and waiting for its items. Null when allowed.</summary>
-    public string? BlockUpgradeStart(int area, int level)
-    {
-        if (!StationItemsMode || State.HideoutBuilt.GetValueOrDefault(area) < level)
-        {
-            return null;
-        }
-
-        var def = StationDef(area);
-        var name = def is null ? $"Area {area}" : StationName(def);
-        return $"You already built {name} level {level}. It starts working when the next Progressive {name} arrives.";
-    }
-
-    private void ReceiveStation(ItemDef def, string from, bool startingItem)
-    {
-        var area = (int)def.Num("area");
-        var name = StationName(def);
-        var have = _stationItems.GetValueOrDefault(area);
-        var level = (int)def.Num("base_level") + have;
-        if (startingItem)
-        {
-            return;
-        }
-
-        var built = State.HideoutBuilt.GetValueOrDefault(area);
-        Announce(built >= level
-            ? $"Received {def.Name} {from}. {name} level {level} starts working (the hideout shows it after a game restart)."
-            : $"Received {def.Name} {from}. Build {name} level {level} and it works right away.");
-    }
-
-    /// <summary>Apply every built level whose items have arrived (outside raids).</summary>
-    private void ApplyStationLevels()
-    {
-        if (!StationItemsMode || State.HideoutBuilt.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var (area, built) in State.HideoutBuilt.ToList())
-        {
-            var target = Math.Min(built, StationAllowed(area));
-            var applied = _game.ApplyHideoutLevels(ProfileId, area, target);
-            if (applied > 0)
+            if (!_hideoutAnnounced)
             {
-                _profileChanged = true;
+                _hideoutAnnounced = true;
+                Announce("Your hideout is fully built for this Archipelago game (it shows after a game restart).");
             }
         }
     }
 
-    // ------------------------------------------------------------------ hideout supplies
-    private void SendSupplies(ItemDef def, string from)
+    // ------------------------------------------------------------------ the Archipelago merchant (contracts)
+    public ArchipelagoTarkov.Game.MerchantPlan? MerchantPlan =>
+        ContractsMode ? ArchipelagoTarkov.Game.MerchantPlan.FromSlotData(State.SlotData) : null;
+
+    /// <summary>Unlock line key -> how many of its items have arrived.</summary>
+    public Dictionary<string, int> MerchantReceived()
     {
-        var pmc = _game.Pmc(ProfileId);
-        if (pmc is null)
+        var counts = new Dictionary<string, int>();
+        foreach (var received in State.Received)
         {
-            throw new InvalidOperationException("the profile is not loaded");
+            if (_data.ItemsById.TryGetValue(received.Item, out var def) && def.Kind is "unlock" or "stock"
+                && def.Str("line") is { } line)
+            {
+                counts[line] = counts.GetValueOrDefault(line) + 1;
+            }
         }
 
-        var items = _game.CreateHideoutSupplies(pmc, State, StationItemsMode, out var upgrade, out var description);
-        if (upgrade is null)
+        return counts;
+    }
+
+    private void ReceiveMerchantUnlock(ItemDef def, string from, bool startingItem)
+    {
+        if (startingItem || !ContractsMode || def.Str("line") is not { } line)
         {
-            // Everything is built: money instead.
-            items = _game.CreateMoney("5449016a4bdc2d6f028b456f", 100_000);
-            description = "every hideout upgrade is built, so 100,000 roubles instead";
-        }
-        else
-        {
-            State.SuppliedUpgrades.Add(upgrade);
-            _dirty = true;
+            return;
         }
 
-        _game.SendItems(ProfileId, $"{def.Name} {from}: {description}", items);
-        _chatLines.Add($"Received {def.Name} {from}: {description}. Collect it in your System messages.");
-        EnqueueClientMessage($"Received {def.Name} (System messages)");
+        var plan = MerchantPlan;
+        var count = MerchantReceived().GetValueOrDefault(line);
+        var step = plan is not null && plan.Lines.TryGetValue(line, out var steps) && count >= 1 && count <= steps.Count
+            ? steps[count - 1]
+            : null;
+        if (step is null)
+        {
+            Announce($"Received {def.Name} {from}. Nothing more to unlock on that line.");
+            return;
+        }
+
+        var names = step.Take(4).Select(t => SessionManager.Instance?.ItemName(t) ?? t).ToList();
+        var more = step.Count > 4 ? $" and {step.Count - 4} more" : "";
+        Announce($"Received {def.Name} {from}. The Archipelago trader now sells {string.Join(", ", names)}{more}.");
     }
 }

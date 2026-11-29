@@ -44,18 +44,27 @@ class TestCraftData(unittest.TestCase):
 
 
 class TestCraftsanityOff(TarkovTestBase):
-    def test_no_crafts_by_default(self) -> None:
+    options = {"craftsanity": False}
+
+    def test_no_crafts(self) -> None:
         self.assertFalse(_craft_names(self))
         data = self.world.fill_slot_data()
         self.assertFalse(data["craftsanity"])
         self.assertEqual(data["shop_randomizer"], "vanilla")
 
 
+class TestCraftsanityDefault(TarkovTestBase):
+    def test_workbench_recipes_without_quests(self) -> None:
+        expected = {c["name"] for c in load_data()["crafts"] if c["area"] == 10 and not c["quest"]}
+        self.assertEqual(_craft_names(self), expected)
+        self.assertTrue(self.world.fill_slot_data()["craftsanity"])
+
+
 class TestCraftsanity(TarkovTestBase):
     options = {"quest_mode": "vanilla", "craftsanity": True}
 
-    def test_every_recipe(self) -> None:
-        self.assertEqual(_craft_names(self), {c["name"] for c in load_data()["crafts"]})
+    def test_every_workbench_recipe(self) -> None:
+        self.assertEqual(_craft_names(self), {c["name"] for c in load_data()["crafts"] if c["area"] == 10})
         self.assertTrue(self.world.fill_slot_data()["craftsanity"])
 
     def test_quest_unlocked_recipe_needs_its_quest(self) -> None:

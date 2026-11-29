@@ -19,22 +19,19 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
   trader, written for your seed and ordered so your items make each one possible. Kill, boss, survive and hand-in
   jobs that pay XP, roubles and trader standing. The line ends with the Kappa contract, which rewards the Kappa
   container and is the goal. 125 contracts by default (vanilla Kappa takes 254 quests), 40 to 200 if you like.
-- **One trader:** with contracts, every other trader is locked. The Archipelago trader sells the stock of each main
-  trader you've received, at the loyalty your level and standing give, plus a catalog rolled every 15 minutes
-  from every weapon, armor, med, ammo and key in the game, in four tiers that open as you do contracts. Every restock
-  has at least 3 weapons, armor, meds for bleeds and fractures, a painkiller, random keys, and magazines and ammo
-  for the guns it sells or you own.
-- **215 checks** with the default options: 125 contracts and the Kappa contract (126), every hideout area level (58),
-  one PMC extraction per map (10), Scav and PMC kill totals (8) and the first kill of each boss (13).
+- **One trader:** with contracts, every other trader is locked. The Archipelago trader starts with a pistol, an AI-2,
+  a bandage and a splint; guns (in class bundles or one by one) and Progressive stock for ammo per caliber, meds,
+  armor, helmets, backpacks, food, attachments, keys, stims and headsets are items.
+- **Hideout:** fully built when you link; Workbench crafts are checks (craftsanity, on by default) and every craft is
+  instant. The Flea Market is always closed.
+- **222 checks** with the default options: 125 contracts and the Kappa contract (126), the first craft of each
+  Workbench recipe (65), one PMC extraction per map (10), Scav and PMC kill totals (8) and the first kill of each
+  boss (13).
 - **Vanilla quests instead (`quest_mode: vanilla`):** every main-trader quest that can be completed reliably on a
   fresh profile is a check (364; 453 checks in all with the other defaults).
 - **Lootsanity (optional):** pick item categories, and every item type in them is a check (up to ~3,200). The first
   spawn of an unchecked type in each raid is an *Archipelago Item*; extract with it to send the check. You never get
   the original item. The client plugin draws these with the Archipelago symbol.
-- **Craftsanity (optional):** the first craft of each hideout recipe (~180) is a check and gives no item.
-- **Hideout levels as items (default):** building a level sends its check; the level starts working when its
-  station's *Progressive* item (Progressive Workbench...) arrives. *Hideout Supplies* send the materials for an
-  upgrade.
 - **Insurance and healing:** the Archipelago trader insures and heals in both quest modes; YAML options switch either
   off and scale the insurance price. Barters (trades paid with items) are removed unless `trader_barters` is on.
 - **Kit grace raids:** with `starting_kit: replace`, dying in your first 5 PMC raids keeps your gear.
@@ -45,7 +42,8 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
   Archipelago Items are.
 - **Goals:** the Kappa contract; or, with vanilla quests, a number of quests, Fence's *Collector* (Kappa),
   extracting from every map, or killing every boss.
-- **Items:** maps, traders, Flea Market access, experience, trader reputation, money, and crates of weapons, armor,
+- **Items:** maps; with contracts, the Archipelago trader's gun unlocks and Progressive stock; with vanilla quests,
+  traders; experience, trader reputation, money, and crates of weapons, armor,
   medicine, ammo, keys, stims, barter goods and provisions. Traps: Fence Grudge, Exhaustion, Scav Cooldown.
 - **Random starting kit (optional):** a weapon with matching ammo and magazines, armor, rig, backpack, meds, food and
   money rolled from the seed, on top of or instead of your starting stash, in three quality levels.
@@ -61,7 +59,7 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 
 ## Status
 
-Early release (v2.2.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
+Early release (v3.0.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
 script that makes the same requests as the game client, but it hasn't had a full in-game playthrough yet. Please
 [open an issue](https://github.com/Pegzzzz/Archipelago-Tarkov/issues) with your newest `SPT_Runtime\user\logs\spt` file if
 something goes wrong.

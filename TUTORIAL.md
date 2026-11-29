@@ -3,7 +3,7 @@
 This guide takes you from a working SPT install to playing Tarkov in an Archipelago multiworld.
 Setting up the mod takes about 10 minutes.
 
-> **Status: early release (v2.2.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
+> **Status: early release (v3.0.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
 > server, with a script standing in for the game client. It hasn't had a full in-game playthrough yet, so expect rough
 > edges. Please report problems (see [Reporting problems](#reporting-problems)).
 
@@ -120,19 +120,16 @@ Open `Escape.from.Tarkov.yaml` in a text editor (Notepad works).
 | `starting_traders` | `prapor_and_therapist` | The traders you start with: Prapor + Therapist, two random ones, or one random one |
 | `quest_traders` | all seven | Vanilla quests only: traders whose quests are checks. Quests from the others still work, they just don't send anything |
 | `max_quest_level` | `79` | Vanilla quests only: quests that need a higher player level than this aren't checks. Lower = shorter game |
-| `hideout_checks` | `true` | Each hideout area level you build is a check |
-| `hideout_levels` | `items` | With hideout checks: `items` (building a level sends its check; the level starts working once its station's *Progressive* item arrives, see [The hideout](#the-hideout)) or `built` (building gives the level, as normal) |
-| `hideout_supplies` | `10` | How many *Hideout Supplies* items are in the pool (0–40): each sends the found-in-raid materials for one upgrade you can build next |
 | `extracts_per_map` | `1` | How many successful PMC extractions on each map are checks (0–5) |
 | `kill_milestones` | `short` | Checks for total kills, in PMC and Scav raids on unlocked maps: `off`, `short` (5–50 Scavs, 1–25 PMCs) or `long` (5–300 Scavs, 1–100 PMCs) |
 | `boss_checks` | `true` | The first kill of each boss is a check (13: the Goons count as three) |
 | `lootsanity` | none | Item categories whose item types become checks: any of `barter`, `keys`, `medication`, `provisions`, `ammo`, `weapons`, `weapon_mods`, `gear`, `info`, `maps`, `special_equipment`, `money`. See [Lootsanity](#lootsanity) |
 | `lootsanity_progression` | `false` | Let loot checks hold progression items. Off by default: some items are very rare spawns |
-| `craftsanity` | `false` | The first craft of each hideout recipe (about 180) is a check. That first craft gives no item; later crafts are normal |
+| `craftsanity` | `true` | The first craft of each Workbench recipe (65 with contracts, 84 with vanilla quests) is a check. See [Craftsanity](#craftsanity) |
+| `weapon_unlocks` | `bundles` | Contracts: how the Archipelago trader's guns unlock: `bundles` (one item per weapon class, each copy adds the next few guns) or `individual` (one item per gun, about 145: needs a game with many checks) |
 | `shop_randomizer` | `vanilla` | Randomize the seven main traders' stock: `vanilla`, `same_category` (ammo stays ammo, meds stay meds) or `anything`. Not checks. See [Randomized shops](#randomized-shops) |
 | `shop_reshuffle` | `per_seed` | When randomized shops change: `per_seed` (fixed for the whole game) or `every_restock` |
 | `shop_stock` | `40` | With randomized shops: the percentage of each trader's offers in stock (10-100) |
-| `lock_flea_market` | `true` | The Flea Market is closed until you find *Flea Market Access* |
 | `level_pacing` | `normal` | How many maps the logic expects you to own before it asks for higher-level quests: `relaxed`, `normal` or `fast` |
 | `trap_percentage` | `10` | Percentage of filler items replaced by traps |
 | `starting_kit` | `off` | A random starting kit rolled from the seed (see [The random starting kit](#the-random-starting-kit)): `off`, `extra` (on top of your normal starting stash) or `replace` (instead of it) |
@@ -203,15 +200,13 @@ That's it. The connection is remembered for this profile: every time the SPT ser
   (see [Archipelago contracts](#archipelago-contracts)). With vanilla quests, a trader you don't own is
   locked, even if a quest reward would normally unlock them (Jaeger). Fence, Lightkeeper, the BTR driver and Ref work as
   usual (their quests aren't checks).
-- **Flea Market:** banned until you receive *Flea Market Access* (and then it opens at the usual level).
+- **Flea Market:** always closed for a linked profile.
 
 **Checks**
 - **Contracts** (the default): turning in an Archipelago contract sends its check. See
   [Archipelago contracts](#archipelago-contracts).
 - **Quests** (`quest_mode: vanilla`): turning in a quest from one of the main traders sends its check. Event, faction-only, edition-only and
   branching quests (where finishing one fails another) aren't checks, so picking a branch never costs you a check.
-- **Hideout:** each area level you build (if `hideout_checks` is on). With `hideout_levels: items` (the default)
-  the level itself comes from the multiworld; see [The hideout](#the-hideout).
 - **Extractions:** surviving a raid as a PMC on a map you own. Scav raids and maps you don't own don't count. A
   transit to another map isn't an extraction.
 
@@ -243,22 +238,27 @@ trader offers a line of contracts written for your seed. After linking, restart 
 contracts' objective text appear then.
 
 - **The Archipelago trader is the only trader.** Every other trader (the seven main ones, Fence, Lightkeeper, Ref,
-  the BTR driver) stays locked. Instead, the Archipelago trader sells:
-  - the stock of every main trader whose item you've received (*Prapor*, *Skier*...), at the loyalty level you'd have
-    with that trader. Loyalty comes from your player level and that trader's standing (from contracts); sales don't
-    count, since you can't sell to them. The hideout uses the same loyalty levels. With `shop_randomizer`, that stock
-    is randomized as usual;
-  - its own catalog, drawn from every weapon, armor, helmet, med, round, key and magazine in the game and rolled
-    again at every **restock (every 15 minutes)**. Items come in four tiers (weapons, meds and keys by price, armor
-    by the class of its plates, ammo by penetration). Tier 1 is open from the start, tier 2 once a quarter of the
-    contracts is done, tier 3 at half and tier 4 at three quarters; the newest open tier comes up most often.
-    Every restock has at least: 3 weapons (6 in all, fully built), 3 armors and a helmet (with their plates), a med
-    for heavy bleeds, one for light bleeds, one for fractures and a painkiller (plus 4 random meds), 5 random keys,
-    and a magazine and ammo for every gun on sale or that you own. Catalog items cost their handbook price plus
-    25%, with small purchase limits that reset at the restock.
+  the BTR driver) stays locked, and there are no trader items. The Archipelago trader starts with a random pistol
+  (with magazines and its basic ammo), an AI-2 medkit, a bandage and a splint. Everything else it sells is
+  unlocked by items:
+  - **Guns** (`weapon_unlocks`): *Pistol Unlock*, *Assault Rifle Unlock*... add the next few guns of that class
+    (or, with `individual`, *AK-74U Unlock* and so on, one per gun). Each gun comes with a magazine and its basic
+    ammo. Every gun is for sale by the end.
+  - **Progressive *caliber* Ammo** (*Progressive 5.45x39 Ammo*...): the next penetration tier of that caliber.
+  - **Progressive Medication Stock**: CMS first, then Surv12, then every other med from cheapest to dearest.
+  - **Progressive Armor Stock** and **Progressive Helmet Stock**: two random pieces per armor class, class by class.
+  - **Progressive Backpack Stock**: backpacks and rigs, smallest first.
+  - **Progressive Food Stock**: food and drink, from the least to the most energy and hydration restored.
+  - **Progressive Attachment Stock**: optics, magazines, grips and mounts, cheapest first; only those that fit a
+    gun on sale show.
+  - **Progressive Key Stock**: the marked keys and the TerraGroup Labs keys and keycards.
+  - **Progressive Stim Stock**: SJ6, M.U.L.E., Zagustin, eTG-c.
+  - **Progressive Headset Stock**: headsets, cheapest first.
 
-  It buys anything the main traders would buy. There's no insurance, repair or post-raid healing (no Therapist or
-  Prapor to do it).
+  The Lab's access keycard is for sale once you have The Lab. When a game has fewer checks than unlock steps, each
+  copy unlocks more at once, so everything still opens up by the end. Prices are the handbook price plus 25%, with
+  purchase limits that refill at every restock (every 15 minutes). It buys anything the main traders would buy,
+  insures and heals (see [Insurance and healing](#insurance-and-healing)).
 - **What they ask:** kill Scavs, PMCs or both (on a map or anywhere), kill a boss, survive and extract from a map, or
   hand over found-in-raid items. Early contracts use one objective and your starting map; later ones use two or
   three, bigger counts, bosses and pricier items.
@@ -304,9 +304,10 @@ config (F12 with the configuration manager).
 
 ### Craftsanity
 
-With `craftsanity: true`, the first time you collect each hideout recipe sends a check. That first craft gives no item
-(the ingredients are spent and the multiworld gets the check); every later craft of the same recipe works as normal.
-Tools used by the craft are given back as usual. Recipes unlocked by a quest are in logic once that quest is.
+With `craftsanity` on (the default), the first time you collect each **Workbench** recipe sends a check. That first
+craft gives an Archipelago item named after the check (with the Archipelago icon) instead of its product; later
+crafts of the recipe give the product. **Every craft in the hideout is instant.** Recipes a quest unlocks are in
+logic once that quest is (with contracts, Tarkov's quests are off, so those recipes aren't checks).
 
 ### Randomized shops
 
@@ -323,24 +324,12 @@ buy is a check.
   them by 25% per level; loose ammo rounds get ten times more.
 - `shop_reshuffle: per_seed` keeps the same stock all game; `every_restock` rolls new stock at each trader restock.
 - The Lab keycard and Peacekeeper's and Skier's currency exchange never change. With randomized shops the logic
-  expects the Flea Market for the later Gunsmith quests' weapon parts.
+  leaves the later Gunsmith quests out (the Flea Market is always closed, and the parts may not be sold).
 
 ### The hideout
 
-With `hideout_levels: items` (the default), each station has a *Progressive* item, one per level: *Progressive
-Workbench*, *Progressive Generator* and so on.
-- **Building** a level (paying for it and waiting for it to finish) sends that level's check right away.
-- The level **starts working** (its crafts, bonuses and stash size) once you have as many of the station's
-  Progressive items as the level needs. Until then the station stays at the level below. The Archipelago contact says
-  which level is waiting and for how many items.
-- When the item arrives, the level you already built is applied for you; the hideout shows it after a game
-  restart. You never pay for a level twice: building it again is refused.
-- A Progressive item that arrives before you build the level just lets the level work as soon as you build it.
-
-*Hideout Supplies* (`hideout_supplies`) send the materials for one upgrade you can build next, found in raid, in your
-System messages: the cheapest one whose other stations you already have.
-
-With `hideout_levels: built`, building a level gives you the level and sends its check, as in the normal game.
+Your hideout is **fully built** for this Archipelago game when you link your profile (it shows after a game
+restart). Hideout levels aren't checks or items.
 
 ### Insurance and healing
 
@@ -354,16 +343,19 @@ Therapist still insure and heal once you have them. `insurance` and `post_raid_h
 With `starting_kit` on, you get a random kit when you first link your profile. It's rolled from the seed, so
 everyone's is different:
 
-| | scrappy | standard | geared |
+Every kit has **three sets** of gear; the quality only sets their tier:
+
+| Each set | scrappy | standard | geared |
 |---|---|---|---|
 | Weapon | a cheap gun | a mid-range gun | a good gun |
 | Spare magazines (if the gun takes them) | 1 | 2 | 3 |
 | Matching ammo | 90 rounds, weaker | 150 rounds, mid | 240 rounds, better |
 | Body armor | class 2 | class 3 | class 4 |
-| Helmet | — | half the time | yes |
+| Helmet | class 1 | class 2 | class 3 |
 | Rig and backpack | cheap | mid-range | better |
 | Meds / food | 2 / 1 | 3 / 2 | 5 / 2 |
-| Roubles | 30k–80k | 100k–250k | 300k–600k |
+
+On top of the three sets: 3 CMS kits, 3 Salewa kits and roubles (30k–80k, 100k–250k or 300k–600k).
 
 - **`extra`:** the kit arrives in your System messages. Your normal starting stash stays.
 - **`replace`:** when you restart the game after linking, your starting stash and gear are removed (the knife,
@@ -417,7 +409,7 @@ Your Archipelago progress lives in `SPT_Runtime\user\mods\ArchipelagoTarkov\prof
 
 **The SPT console doesn't show "Archipelago for Tarkov loaded"**
 Check that `ArchipelagoTarkov.dll` is at `SPT_Runtime\user\mods\ArchipelagoTarkov\ArchipelagoTarkov.dll`. The console
-lists every mod it loads (`Mod: Archipelago for Tarkov version: 2.2.0 ... loaded`); on SPT older than 4.1.6, or 4.2
+lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.0.0 ... loaded`); on SPT older than 4.1.6, or 4.2
 and newer, it shows an error about the mod's SPT version instead (for SPT 4.0.13, use release 1.1.1). Look for red
 lines mentioning Archipelago.
 

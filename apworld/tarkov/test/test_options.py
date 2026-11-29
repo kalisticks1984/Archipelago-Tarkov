@@ -18,11 +18,10 @@ class TestSmallGame(TarkovTestBase):
         "goal_quest_count": 15,
         "max_quest_level": 15,
         "quest_traders": ["Prapor", "Therapist", "Skier"],
-        "hideout_checks": False,
+        "craftsanity": False,
         "extracts_per_map": 0,
         "kill_milestones": "off",
         "boss_checks": False,
-        "lock_flea_market": False,
         "trap_percentage": 50,
     }
 

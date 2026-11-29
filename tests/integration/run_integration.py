@@ -225,7 +225,7 @@ def main():
         "Runner": {"quest_mode": "vanilla", "death_link": "true", "goal_quest_count": 5, "extracts_per_map": 2, "trap_percentage": 0,
                    "lootsanity": ["barter", "provisions"], "craftsanity": True,
                    "shop_randomizer": "same_category", "shop_reshuffle": "per_seed",
-                   "trader_barters": True, "hideout_levels": "built"},
+                   "trader_barters": True},
         "Buddy": {},
         "Kitted": {"quest_mode": "vanilla", "starting_kit": "replace", "starting_kit_quality": "geared",
                    "goal_quest_count": 5},
@@ -374,12 +374,9 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert any(e.get("entity") == TRADERS["skier"] for e in events), events
     _()
 
-    @step("receiving Flea Market Access lifts the ban")
+    @step("the Flea Market stays closed for a linked profile (there is no Flea Market Access item)")
     def _():
-        n = c.bot_ids()
-        server.command("/send Runner Flea Market Access")
-        c.wait_for_bot("Received Flea Market Access", start_count=n, timeout=30)
-        wait(lambda: not flea_banned(c), what="flea ban removed")
+        assert flea_banned(c)
     _()
 
     @step("money and crates arrive as messages with attachments")
@@ -882,21 +879,18 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         watcher.wait_checked(q["location_id"], timeout=60)
     _()
 
-    @step("hideout levels built while the server was off are sent")
+    @step("a linked profile's hideout is fully built")
     def _():
-        sh(f"{BIN}/spt-stop.sh")
-        pid = c.session
-        path = os.path.join(SPT, "user", "profiles", f"{pid}.json")
-        prof = json.load(open(path))
-        for area in prof["characters"]["pmc"]["Hideout"]["Areas"]:
-            if area["type"] == 4:  # generator
-                area["level"] = 1
-        json.dump(prof, open(path, "w"))
-        spt_restart(os.path.join(WORK, "spt3.log"))
-        watcher.wait_checked(LOC_IDS["Hideout - Generator Level 1"], timeout=60)
+        areas = json.load(open(os.path.join(SPT, "SPT_Data", "database", "hideout", "areas.json"), encoding="utf-8"))
+        top = {a["type"]: max(int(k) for k in a["stages"]) for a in areas if a.get("enabled", True) and a.get("stages")}
+
+        def missing():
+            have = {a["type"]: a.get("level", 0) for a in c.pmc()["Hideout"]["Areas"]}
+            return {t: (have.get(t), lv) for t, lv in top.items() if t in have and have[t] < lv}
+        wait(lambda: not missing() or None, timeout=30, what=f"hideout built: {missing()}")
     _()
 
-    @step("craftsanity: the first craft of a recipe sends its check and gives no item")
+    @step("craftsanity: Workbench crafts are instant; the first gives an Archipelago item named after the check")
     def _():
         recipes = {r["_id"]: r for r in json.load(open(os.path.join(SPT, "SPT_Data", "database", "hideout",
                                                                      "production.json"), encoding="utf-8"))["recipes"]}
@@ -925,6 +919,10 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         new = result["profileChanges"][c.session]["items"]["new"]
         assert not any(i["_tpl"] == craft["product"] for i in new), "the first craft must not give its product"
         assert not any(i["_tpl"] == craft["product"] and i["_id"] not in before for i in c.pmc()["Inventory"]["items"])
+        assert any(i["_tpl"] == craft["stand_in"] for i in c.pmc()["Inventory"]["items"]), "the craft's Archipelago item"
+        assert c.locale("en").get(f"{craft['stand_in']} Name") == craft["name"]
+        live = {r["_id"]: r for r in c.call("/client/hideout/production/recipes")["recipes"]}
+        assert live[craft["recipe"]]["productionTime"] <= 1, live[craft["recipe"]]["productionTime"]
         assert craft["recipe"] in wait(lambda: state().get("craftsDone"), what="craft saved")
     _()
 
@@ -1071,21 +1069,18 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         items = kit["items"]["data"]
         roots = roots_of(items)
         guns = [r for r in roots if is_a(r["_tpl"], WEAPON)]
-        assert len(guns) == 1, [r["_tpl"] for r in roots]
-        gun = templates()[guns[0]["_tpl"]]
-        caliber = gun["_props"].get("ammoCaliber")
+        assert len(guns) == 3, [r["_tpl"] for r in roots]  # three sets of gear
+        calibers = {templates()[g["_tpl"]]["_props"].get("ammoCaliber") for g in guns}
         ammo = [r for r in roots if is_a(r["_tpl"], AMMO)]
-        assert ammo and all(templates()[a["_tpl"]]["_props"]["Caliber"] == caliber for a in ammo), (caliber, ammo)
-        assert sum(a.get("upd", {}).get("StackObjectsCount", 1) for a in ammo) == 240
-        mags = [r for r in roots if is_a(r["_tpl"], MAGAZINE)]
-        if gun["_props"].get("ReloadMode") == "ExternalMagazine":
-            allowed = next(s for s in gun["_props"]["Slots"] if s["_name"] == "mod_magazine")["_props"]["filters"][0]["Filter"]
-            assert len(mags) == 3 and all(m["_tpl"] in allowed for m in mags), mags
+        assert ammo and all(templates()[a["_tpl"]]["_props"]["Caliber"] in calibers for a in ammo), (calibers, ammo)
+        assert sum(a.get("upd", {}).get("StackObjectsCount", 1) for a in ammo) == 3 * 240
         body = [r for r in roots if is_a(r["_tpl"], ARMOR)]
-        assert len(body) == 1 and protection(body[0], items) == 4, [protection(b, items) for b in body]
+        assert len(body) == 3 and all(protection(b, items) == 4 for b in body), [protection(b, items) for b in body]
         helmets = [r for r in roots if is_a(r["_tpl"], HEADWEAR)]
-        assert len(helmets) == 1 and protection(helmets[0], items) > 0
-        assert [r for r in roots if is_a(r["_tpl"], VEST)] and [r for r in roots if is_a(r["_tpl"], BACKPACK)]
+        assert len(helmets) == 3 and all(protection(h, items) > 0 for h in helmets)
+        assert len([r for r in roots if is_a(r["_tpl"], BACKPACK)]) == 3
+        for med in ("5d02778e86f774203e7dedbe", "544fb45d4bdc2dee738b4568"):  # CMS, Salewa
+            assert sum(1 for r in roots if r["_tpl"] == med) >= 3, med
         money = sum(r.get("upd", {}).get("StackObjectsCount", 1) for r in roots if r["_tpl"] == ROUBLES)
         assert 300_000 <= money <= 600_000, money
         # once only: a later profile load changes nothing
@@ -1258,101 +1253,70 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert not opened, f"traders still open: {opened}"
     _()
 
-    def stock_id(trader_key, offer_id):
-        """The id the mod gives a received trader's offer at the Archipelago trader."""
-        key = f"archipelago-merchant:{TRADERS[trader_key]}:stock:{offer_id}"
-        return hashlib.sha256(key.encode()).hexdigest()[:24]
-
-    def vanilla_ll1_offers(trader_key):
-        a = vanilla_assort(TRADERS[trader_key])
-        quest_locked = set()
-        for group in json.load(open(os.path.join(SPT, "SPT_Data", "database", "traders", TRADERS[trader_key],
-                                                 "questassort.json"), encoding="utf-8")).values():
-            quest_locked.update(group)
-        money = {ROUBLES, USD, "569668774bdc2da2298b4568"}
-        return {i["_id"] for i in a["items"] if i.get("parentId") == "hideout"
-                and a["loyal_level_items"].get(i["_id"], 1) == 1 and i["_id"] not in quest_locked
-                and all(p["_tpl"] in money for opt in a["barter_scheme"][i["_id"]] for p in opt)}
-
-    KEY_BASE = "543be5e94bdc2df1348b4568"
-    ARMOR_BASES = ("5448e54d4bdc2dcc718b4568", "5448e5284bdc2dcb718b4567", "5a341c4086f77401f2541505")
-    MAG_BASE = "5448bc234bdc2d3c308b4569"
-
-    def check_stock(shop):
-        """The Archipelago trader's guarantees: returns its catalog (non-trader-stock) offers."""
-        roots = [i for i in shop["items"] if i.get("parentId") == "hideout"]
-        trader_ids = {stock_id(key, o) for key in TRADERS for o in vanilla_ll1_offers(key)}
-        catalog = [r for r in roots if r["_id"] not in trader_ids]
-        tmpl = templates()
-        weapons = [r for r in catalog if is_a(r["_tpl"], WEAPON_BASE)]
-        assert len(weapons) >= 3, f"{len(weapons)} catalog weapons"
-        armor = [r for r in catalog if any(is_a(r["_tpl"], b) for b in ARMOR_BASES)]
-        assert armor, "no armor"
-        effects = set()
-        for r in roots:
-            effects |= set((tmpl[r["_tpl"]]["_props"].get("effects_damage") or {}).keys())
-        assert {"HeavyBleeding", "LightBleeding", "Fracture", "Pain"} <= effects, effects
-        assert any(is_a(r["_tpl"], KEY_BASE) for r in catalog), "no keys"
-        sold = set()
-        for r in roots:
-            if is_a(r["_tpl"], AMMO_BASE):
-                sold.add(r["_tpl"])
-            elif is_a(r["_tpl"], AMMO_BOX_BASE):
-                sold |= {c["_tpl"] for c in shop["items"] if c.get("parentId") == r["_id"] and is_a(c["_tpl"], AMMO_BASE)}
-        on_sale = {r["_tpl"] for r in roots}
-        guns = {r["_tpl"] for r in roots if is_a(r["_tpl"], WEAPON_BASE)}
-        guns |= {i["_tpl"] for i in k.pmc()["Inventory"]["items"] if is_a(i["_tpl"], WEAPON_BASE)}
-        no_ammo, no_mag = [], []
-        for gun in guns:
-            props = tmpl[gun]["_props"]
-            takes = {t for ch in props.get("Chambers", []) for f in ch["_props"]["filters"] for t in f.get("Filter", [])
-                     if is_a(t, AMMO_BASE)}
-            if takes and not (takes & sold):
-                no_ammo.append(tmpl[gun]["_name"])
-            if props.get("ReloadMode") == "ExternalMagazine":
-                slot = next((sl for sl in props.get("Slots", []) if sl["_name"] == "mod_magazine"), None)
-                mags = {t for f in (slot or {}).get("_props", {}).get("filters", []) for t in f.get("Filter", [])
-                        if is_a(t, MAG_BASE)}
-                if mags and not (mags & on_sale):
-                    no_mag.append(tmpl[gun]["_name"])
-        assert not no_ammo, f"no ammo for {no_ammo}"
-        assert not no_mag, f"no magazine for {no_mag}"
-        assert all(shop["loyal_level_items"].get(r, 1) == 1 for r in shop["barter_scheme"])
-        return catalog
-
-    def received_traders():
+    def merchant_state():
         st = json.load(open(os.path.join(MOD_DIR, "profiles", f"{k.session}.json"), encoding="utf-8"))
         by_id = {i["id"]: i for i in DATA["items"]}
-        return {by_id[r["item"]]["params"]["trader"] for r in st.get("received", [])
-                if by_id.get(r["item"], {}).get("kind") == "trader"}
+        received = {}
+        for r in st.get("received", []):
+            d = by_id.get(r["item"])
+            if d and d["kind"] in ("unlock", "stock"):
+                received[d["params"]["line"]] = received.get(d["params"]["line"], 0) + 1
+        return st["slotData"]["merchant"], received
 
-    @step("contracts: the Archipelago trader sells received traders' stock and its guaranteed catalog")
+    def on_sale(shop=None):
+        shop = shop or merchant()
+        return {i["_tpl"] for i in shop["items"] if i.get("parentId") == "hideout"}
+
+    def check_merchant():
+        """Starter stock, and exactly the unlocked steps (attachments: those that fit a gun on sale)."""
+        plan, received = merchant_state()
+        sold = on_sale()
+        guns = {g["tpl"]: g for g in DATA["merchant"]["guns"]}
+        expected = {plan["starter"], *DATA["merchant"]["starter_meds"], *plan["free"]}
+        starter = guns[plan["starter"]]
+        if starter["magazine"]:
+            expected.add(starter["magazine"])
+        expected |= {DATA["merchant"]["calibers"][cal]["base"] for cal in starter["calibers"]}
+        for line, steps in plan["lines"].items():
+            got = [t for step in steps[:received.get(line, 0)] for t in step]
+            later = {t for step in steps[received.get(line, 0):] for t in step}
+            if line != "attachments":
+                expected |= set(got)
+            assert not ((later - set(got) - expected) & sold) or line.startswith("ammo:") or line == "attachments", \
+                (line, sorted((later - expected) & sold)[:3])
+        missing = expected - sold
+        assert not missing, f"{len(missing)} unlocked items not on sale: {sorted(missing)[:5]}"
+        return plan, received
+
+    @step("contracts: the Archipelago trader starts with a pistol (magazines, ammo), an AI-2, a bandage and a splint")
     def _():
-        shop = merchant()
-        ids = {i["_id"] for i in shop["items"] if i.get("parentId") == "hideout"}
-        have = received_traders()
-        assert {"prapor", "therapist"} <= have, have  # Contractor's starting traders
-        for key in TRADERS:
-            expected = {stock_id(key, o) for o in vanilla_ll1_offers(key)}
-            if key in have:
-                assert expected <= ids, f"{key}'s stock: {len(expected - ids)} offers missing"
-            else:
-                assert not (expected & ids), f"{key}'s stock is on sale without the {key} item"
-        check_stock(shop)
+        plan, _ = check_merchant()
+        assert plan["starter"] in {g["tpl"] for g in DATA["merchant"]["guns"] if g["class"] == "pistol"}
+        assert set(DATA["merchant"]["starter_meds"]) <= on_sale()
+        bases = {t["_id"]: t for t in k.call("/client/trading/api/traderSettings")}
+        assert bases[ARCH]["nextResupply"] - time.time() <= RESTOCK_SECONDS + 5
     _()
 
-    @step("contracts: the Archipelago trader restocks on its timer; keys change, the guarantees stay")
+    @step("contracts: an unlock item adds its next step (a gun bundle with magazines and ammo; Progressive meds)")
     def _():
-        bases = {t["_id"]: t for t in k.call("/client/trading/api/traderSettings")}
-        next_resupply = bases[ARCH]["nextResupply"]
-        assert next_resupply - time.time() <= RESTOCK_SECONDS + 5, next_resupply - time.time()
-        before = check_stock(merchant())
-        keys_before = {r["_tpl"] for r in before if is_a(r["_tpl"], KEY_BASE)}
-        time.sleep(max(0, next_resupply - time.time()) + 5)
-        after = wait(lambda: (lambda c: c if {r["_id"] for r in c} != {r["_id"] for r in before} else None)(
-            check_stock(merchant())), timeout=20, what="restock")
-        keys_after = {r["_tpl"] for r in after if is_a(r["_tpl"], KEY_BASE)}
-        assert keys_after != keys_before, "the keys should change at a restock"
+        plan, received = merchant_state()
+        names = {i["params"]["line"]: i["name"] for i in DATA["items"] if i["kind"] in ("unlock", "stock")}
+        for line in ("meds", next(k_ for k_ in plan["lines"] if k_.startswith("weapons:"))):
+            have = received.get(line, 0)
+            if have >= len(plan["lines"][line]):
+                continue
+            n = k.bot_ids()
+            server.command(f"/send Contractor {names[line]}")
+            k.wait_for_bot(f"Received {names[line]}", start_count=n, timeout=30)
+            step_ = plan["lines"][line][have]
+            wait(lambda: set(step_) <= on_sale() or None, timeout=20, what=f"{line} step {have + 1} on sale")
+            if line.startswith("weapons:"):
+                for gun in step_:
+                    info = next(g for g in DATA["merchant"]["guns"] if g["tpl"] == gun)
+                    if info["magazine"]:
+                        assert info["magazine"] in on_sale(), f"no magazine for {info['name']}"
+                    assert {DATA["merchant"]["calibers"][cal]["base"] for cal in info["calibers"]} <= on_sale()
+        check_merchant()
     _()
 
     @step("contracts: buying from the Archipelago trader works; selling to it pays")
@@ -1380,22 +1344,6 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         after = sum((i.get("upd") or {}).get("StackObjectsCount", 1) for i in k.pmc()["Inventory"]["items"]
                     if i["_tpl"] == ROUBLES)
         assert after > before, f"selling paid nothing ({before} -> {after})"
-    _()
-
-    @step("contracts: receiving a trader adds its stock to the Archipelago trader; the trader stays locked")
-    def _():
-        missing_traders = sorted(set(TRADERS) - received_traders())
-        key = missing_traders[0] if missing_traders else "skier"
-        name = next(t["name"] for t in DATA["traders"] if t["key"] == key)
-        item = next(i["name"] for i in DATA["items"] if i.get("kind") == "trader" and i["params"]["trader"] == key)
-        n = k.bot_ids()
-        server.command(f"/send Contractor {item}")
-        k.wait_for_bot(f"The Archipelago trader now sells {name}'s stock", start_count=n, timeout=30)
-        ids = {i["_id"] for i in merchant()["items"] if i.get("parentId") == "hideout"}
-        missing = {stock_id(key, o) for o in vanilla_ll1_offers(key)} - ids
-        assert not missing, f"{name}'s stock: {len(missing)} offers missing"
-        time.sleep(3)
-        assert k.pmc()["TradersInfo"][TRADERS[key]].get("unlocked") is False
     _()
 
     @step("contracts: objective text is in the client locale")
@@ -1427,10 +1375,6 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
                 assert quest_id_for(i, offered), f"contract {i} should be offered after contract 1"
     _()
 
-    def prapor_offers():
-        return {i["_id"] for i in k.call(f"/client/trading/api/getTraderAssort/{TRADERS['prapor']}")["items"]
-                if i.get("parentId") == "hideout"}
-
     def tracker_lists(index, where):
         tracker = k.call("/archipelago/client/tracker", method="GET")
         entry = next((m for m in tracker["maps"] if m["key"] == where), {"groups": []})
@@ -1455,66 +1399,25 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
                                  f"{k.call('/archipelago/client/tracker', method='GET')}")
         tracker_checked.append(index)
 
-    @step("contracts: offers Tarkov's quests would unlock open up; the tracker lists taken contracts by map")
+    @step("contracts: the tracker lists taken contracts by map")
     def _():
-        quest_locked = set()
-        for group in json.load(open(os.path.join(SPT, "SPT_Data", "database", "traders", TRADERS["prapor"],
-                                                 "questassort.json"), encoding="utf-8")).values():
-            quest_locked.update(group)
-        early = prapor_offers() & quest_locked
         contracts = slot_contracts()
         for i in sorted(contracts):
             if i != 0 and i not in done and len(done) < 20:
                 check_tracker(i, contracts[i])
                 finish(i)
-        later = prapor_offers() & quest_locked
-        assert len(later) > len(early), f"quest-locked Prapor offers: {len(early)} -> {len(later)}"
         assert tracker_checked, "no unchecked contract with a map objective among the first 20"
     _()
 
-    def station_state():
-        st = json.load(open(os.path.join(MOD_DIR, "profiles", f"{k.session}.json"), encoding="utf-8"))
-        by_id = {i["id"]: i for i in DATA["items"]}
-        got = {}
-        for r in st.get("received", []):
-            d = by_id.get(r["item"])
-            if d and d["kind"] == "station":
-                got[d["params"]["area"]] = got.get(d["params"]["area"], 0) + 1
-        return st, got
-
-    def area_level(area):
-        return next(a.get("level", 0) for a in k.pmc()["Hideout"]["Areas"] if a["type"] == area)
-
-    @step("hideout levels as items: a built level sends its check and waits for its progressive item")
+    @step("contracts: the hideout is fully built for a contracts profile too")
     def _():
-        _, got = station_state()
-        stations = {d["params"]["area"]: d["name"] for d in DATA["items"] if d["kind"] == "station"}
-        area = next(a for a, name in stations.items() if got.get(a, 0) == 0 and area_level(a) == 0
-                    and any(h["area"] == a and h["level"] == 1 for h in DATA["hideout"]))
-        name = stations[area][len("Progressive "):]
-        n = k.bot_ids()
-        k.item_event([{"Action": "HideoutUpgradeComplete", "areaType": area, "timestamp": int(time.time())}])
-        assert area_level(area) == 0, "the level waits for its item"
-        k.wait_for_bot(f"Built {name} level 1: check sent", start_count=n, timeout=20)
-        contractor.wait_checked(LOC_IDS[f"Hideout - {name} Level 1"], timeout=30)
-        again = k.item_event([{"Action": "HideoutUpgrade", "areaType": area, "items": [], "timestamp": int(time.time())}])
-        assert any("already built" in (w.get("errmsg") or "") for w in again.get("warnings") or []), again.get("warnings")
-        n = k.bot_ids()
-        server.command(f"/send Contractor {stations[area]}")
-        k.wait_for_bot(f"Received {stations[area]}", start_count=n, timeout=30)
-        wait(lambda: area_level(area) == 1, timeout=30, what=f"{name} level 1 applied")
+        areas = json.load(open(os.path.join(SPT, "SPT_Data", "database", "hideout", "areas.json"), encoding="utf-8"))
+        top = {a["type"]: max(int(x) for x in a["stages"]) for a in areas if a.get("enabled", True) and a.get("stages")}
+        have = {a["type"]: a.get("level", 0) for a in k.pmc()["Hideout"]["Areas"]}
+        short = {t: (have[t], lv) for t, lv in top.items() if t in have and have[t] < lv}
+        assert not short, short
     _()
 
-    @step("Hideout Supplies send found-in-raid materials for an upgrade")
-    def _():
-        before = len(deliveries(k))
-        server.command("/send Contractor Hideout Supplies")
-        msg = wait(lambda: next((m for m in deliveries(k)[before:] if "Hideout Supplies" in (m.get("text") or "")), None),
-                   timeout=30, what="supplies message")
-        assert "materials for" in msg["text"], msg["text"]
-        roots = roots_of(msg["items"]["data"])
-        assert roots and all((r.get("upd") or {}).get("SpawnedInSession") for r in roots), roots[:3]
-    _()
     @step("contracts: the Kappa contract needs every contract, rewards the Kappa container and is the goal")
     def _():
         mark = contractor.mark()

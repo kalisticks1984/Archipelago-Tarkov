@@ -47,8 +47,12 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
     private static readonly HashSet<string> BotLootSlots = ["TacticalVest", "Pockets", "Backpack"];
 
     /// <summary>Adds one stand-in template per lootable type to SPT's item database (they are tiny and never sold).</summary>
+    /// <summary>True once the craft stand-ins (what a craft check's first craft gives) exist.</summary>
+    public static bool CraftsReady { get; private set; }
+
     public void Register(TarkovData data)
     {
+        RegisterCrafts(data);
         var created = 0;
         foreach (var loot in data.Loot)
         {
@@ -114,6 +118,72 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
         {
             logger.Error($"[Archipelago] lootsanity: only {created}/{data.Loot.Count} Archipelago Item templates could be " +
                          "added; lootsanity is switched off (no item will be replaced).");
+        }
+    }
+
+    /// <summary>
+    /// Craftsanity: the first craft of a recipe gives an Archipelago item named after its check (the client plugin
+    /// draws it with the Archipelago symbol), instead of the product.
+    /// </summary>
+    private void RegisterCrafts(TarkovData data)
+    {
+        var created = 0;
+        var crafts = data.Crafts.Where(c => c.StandIn.Length == 24).ToList();
+        foreach (var craft in crafts)
+        {
+            try
+            {
+                var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
+                {
+                    ItemTplToClone = new MongoId(BaseTemplate),
+                    ParentId = new MongoId(BaseParent),
+                    NewId = new MongoId(craft.StandIn),
+                    NewItemName = "archipelago_craft",
+                    OverrideProperties = new TemplateItemProperties
+                    {
+                        ExaminedByDefault = true,
+                        CanSellOnRagfair = false,
+                        CanRequireOnRagfair = false,
+                        InsuranceDisabled = true,
+                        IsUnsaleable = true,
+                        IsUnbuyable = true,
+                        QuestItem = false,
+                        BackgroundColor = "violet",
+                        Weight = 0.05,
+                        StackMaxSize = 1,
+                    },
+                    AddToHandbook = true,
+                    HandbookParentId = HandbookParent,
+                    HandbookPriceRoubles = 1,
+                    FleaPriceRoubles = 1,
+                    AddToFleaPriceDb = false,
+                    Locales = new Dictionary<string, LocaleDetails>
+                    {
+                        ["en"] = new()
+                        {
+                            Name = craft.Name,
+                            ShortName = "AP",
+                            Description = $"{craft.Name}: this craft's check went to the multiworld. Its next crafts " +
+                                          "give the real product. You can throw this away.",
+                        },
+                    },
+                }, typeof(LootStandIns).Assembly);
+                if (result.Success)
+                {
+                    created++;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Warning($"[Archipelago] craft stand-in for {craft.Name} failed: {ex.Message}");
+            }
+        }
+
+        CraftsReady = created == crafts.Count && created > 0;
+        if (!CraftsReady)
+        {
+            logger.Warning($"[Archipelago] craftsanity: only {created}/{crafts.Count} craft items could be added; a first " +
+                           "craft gives nothing instead.");
         }
     }
 

@@ -14,11 +14,15 @@ Nothing in here is hand-maintained game data except the small tables at the top
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
 import sys
 from collections import OrderedDict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from merchant_catalog import extract_merchant  # noqa: E402
 
 # --------------------------------------------------------------------------------------
 # Static tables
@@ -185,7 +189,7 @@ def as_list(value):
 
 def extract_loot(db, items, locale, location_name_to_key, out_path):
     """Lootsanity table: every item type that can be looted in a raid, its category, and where it spawns."""
-    import hashlib
+    pass  # hashlib is imported at the top
 
     handbook = load(os.path.join(db, "templates", "handbook.json"))
     hb_cats = {c["Id"]: c for c in handbook["Categories"]}
@@ -817,6 +821,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
             "product": recipe["endProduct"],
             "continuous": bool(recipe.get("continuous")),
             "location_id": location_id,
+            "stand_in": STAND_IN_PREFIX + "c" + hashlib.sha1(f"archipelago-craft:{recipe['_id']}".encode()).hexdigest()[:17],
         })
     craft_records.sort(key=lambda r: r["location_id"])
 
@@ -873,9 +878,41 @@ def main(spt_data_dir: str, out_path: str) -> None:
     # The materials for the next station upgrade, sent as found-in-raid items.
     add_item("Hideout Supplies", "supplies", "useful")
 
+    # Contracts mode: the Archipelago merchant's unlock items (see merchant_catalog.py). The APWorld decides per seed
+    # what each copy unlocks; these only name the lines.
+    handbook = load(os.path.join(db, "templates", "handbook.json"))
+    price_of = {entry["Id"]: int(entry.get("Price") or 0) for entry in handbook["Items"]}
+    merchant = extract_merchant(db, items, locale, load(os.path.join(db, "globals.json")), price_of)
+    names_used = {i["name"] for i in item_records}
+
+    def unique(name, fallback):
+        if name in names_used:
+            name = fallback
+        n = 2
+        base = name
+        while name in names_used:
+            name = f"{base} ({n})"
+            n += 1
+        names_used.add(name)
+        return name
+
+    for cls, label in merchant["weapon_classes"].items():
+        if any(g["class"] == cls for g in merchant["guns"]):
+            add_item(unique(f"{label} Unlock", f"{label} Weapons Unlock"), "unlock", "useful", line=f"weapons:{cls}")
+    for gun in merchant["guns"]:
+        add_item(unique(f"{gun['name']} Unlock", f"{gun['full_name']} Unlock"), "unlock", "useful",
+                 line=f"weapon:{gun['tpl']}")
+    for cal, info in merchant["calibers"].items():
+        if info["tiers"]:
+            add_item(unique(f"Progressive {info['name']} Ammo", f"Progressive {cal[len('Caliber'):]} Ammo"), "stock",
+                     "useful", line=f"ammo:{cal}")
+    for key, label in (("meds", "Medication"), ("armor", "Armor"), ("helmets", "Helmet"), ("carry", "Backpack"),
+                       ("food", "Food"), ("attachments", "Attachment"), ("keys", "Key"), ("stims", "Stim"), ("headsets", "Headset")):
+        add_item(f"Progressive {label} Stock", "stock", "useful", line=key)
+
     # A fingerprint of every item and location id/name. The APWorld sends it in slot data and the
     # mod refuses to play a seed made from a different table, instead of silently mismatching ids.
-    import hashlib
+    pass  # hashlib is imported at the top
     lines = [f"item:{i['id']}:{i['name']}" for i in item_records]
     lines += [f"loc:{q['location_id']}:{q['location_name']}" for q in quest_records if q["check"]]
     lines += [f"loc:{h['location_id']}:{h['name']}" for h in hideout_records]
@@ -913,6 +950,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
     data["crafts"] = craft_records
     data["contracts"] = contract_records
     data["items"] = item_records
+    data["merchant"] = merchant
 
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1, ensure_ascii=False)

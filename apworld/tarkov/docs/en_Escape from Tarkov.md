@@ -15,18 +15,18 @@ This world is played on **SPT 4.1.6** (Single Player Tarkov), which runs on the 
 - **Maps are locked.** You start with one map (Ground Zero by default). Every other map, including The Lab, is an
   item called `<Map> Access`. Locked maps are hidden from the map selection screen, and transit points that lead to
   a locked map are switched off.
-- **Traders are locked.** Prapor, Therapist, Skier, Peacekeeper, Mechanic, Ragman and Jaeger are items. You start
-  with two of them (Prapor and Therapist by default). Fence, Lightkeeper, the BTR Driver and Ref work as normal.
-- **The Flea Market is banned** until you find `Flea Market Access` (can be turned off).
+- **Traders are locked.** With vanilla quests, Prapor, Therapist, Skier, Peacekeeper, Mechanic, Ragman and Jaeger
+  are items; you start with two of them (Prapor and Therapist by default). With contracts, only the Archipelago
+  trader is open.
+- **The Flea Market is always closed.**
+- **The hideout is fully built** when you link your profile, and every craft is instant.
 - **Quests are Archipelago contracts** (by default). Tarkov's own quests are switched off; the Archipelago trader
   offers a line of contracts written for your seed, ending with the Kappa contract. With `quest_mode: vanilla` you play
   Tarkov's own quests instead.
-- **With contracts, the Archipelago trader is the only trader.** Every other trader is locked; receiving a main trader
-  (Prapor, Skier...) adds that trader's stock to the Archipelago trader, at the loyalty your level and standing give.
-  It also sells a catalog rolled every 15 minutes from every weapon, armor, med, ammo and key in the game, in tiers
-  that open as you finish contracts: always at least 3 weapons, armor, meds for bleeds and fractures, a painkiller,
-  random keys, and magazines and ammo for its guns and yours.
-- Everything else about Tarkov stays the same: loot, AI and hideout crafting.
+- **With contracts, the Archipelago trader is the only trader.** It starts with a pistol (magazines and ammo), an
+  AI-2, a bandage and a splint. Guns (in class bundles or one per gun) and Progressive stock for ammo per caliber,
+  meds, armor, helmets, backpacks, food, attachments, keys, stims and headsets are items.
+- Everything else about Tarkov stays the same: loot and AI.
 
 ## What is a check?
 
@@ -36,8 +36,6 @@ This world is played on **SPT 4.1.6** (Single Player Tarkov), which runs on the 
 - With `quest_mode: vanilla`: completing a quest from one of the seven main traders. Quests that can't be completed
   reliably (seasonal events, faction-only quests, branching quests where completing one fails another) are not
   checks.
-- Building a hideout area level (optional). By default the level itself is an item: it starts working when its
-  station's *Progressive* item arrives.
 - Surviving and extracting from a map, a number of times per map (optional).
 - Reaching a total number of Scav or PMC kills (optional). Kills in PMC and Scav raids both count, on unlocked maps.
 - Killing each boss for the first time (optional): Reshala, Killa, Shturman, Glukhar, Sanitar, Tagilla, Kaban,
@@ -45,14 +43,15 @@ This world is played on **SPT 4.1.6** (Single Player Tarkov), which runs on the 
 - Lootsanity (optional): bringing out an item type for the first time, for the categories you choose. In each raid the
   first spawn of an unchecked type is an *Archipelago Item*; extract with it (or keep it in your secure container if
   you die) to send the check. You don't get the original item.
-- Craftsanity (optional): the first craft of each hideout recipe. That first craft gives no item.
+- Craftsanity (on by default): the first craft of each Workbench recipe. That first craft gives an Archipelago item
+  named after the check instead of its product.
 
 Traders' shops can also be randomized (`shop_randomizer`); what you buy is never a check.
 
 ## What items can I receive?
 
-Besides map, trader and Flea Market unlocks you can receive hideout station levels (*Progressive Workbench*...),
-*Hideout Supplies* (the materials for an upgrade), experience, trader reputation, money, and crates of
+Besides map unlocks you can receive, with contracts, the Archipelago trader's gun unlocks and Progressive stock, and
+with vanilla quests, traders; and experience, trader reputation, money, and crates of
 weapons, armor, medicine, ammo, keys, stimulants, barter goods and provisions. Physical items arrive in your
 **System** messages in the in-game messenger; open the message and press "Receive" to collect them. The **Archipelago**
 contact tells you what you received.

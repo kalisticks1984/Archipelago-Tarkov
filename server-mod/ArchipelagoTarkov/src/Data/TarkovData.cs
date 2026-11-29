@@ -23,6 +23,7 @@ public sealed class TarkovData
     [JsonPropertyName("crafts")] public List<CraftDef> Crafts { get; set; } = [];
     [JsonPropertyName("items")] public List<ItemDef> Items { get; set; } = [];
     [JsonPropertyName("contracts")] public List<ContractDef> Contracts { get; set; } = [];
+    [JsonPropertyName("merchant")] public MerchantCatalog Merchant { get; set; } = new();
 
     /// <summary>Archipelago contracts: contract index (0 = Kappa) -> its check.</summary>
     [JsonIgnore] public Dictionary<int, long> ContractLocations { get; private set; } = new();
@@ -284,6 +285,36 @@ public sealed class CraftDef
     /// <summary>The template the recipe produces (what the first craft does not give).</summary>
     [JsonPropertyName("product")] public string Product { get; set; } = "";
     [JsonPropertyName("location_id")] public long LocationId { get; set; }
+    /// <summary>The Archipelago item (named after the check) the first craft gives instead of the product.</summary>
+    [JsonPropertyName("stand_in")] public string StandIn { get; set; } = "";
+}
+
+/// <summary>Contracts: what the Archipelago merchant can sell (tools/merchant_catalog.py).</summary>
+public sealed class MerchantCatalog
+{
+    [JsonPropertyName("starter_meds")] public List<string> StarterMeds { get; set; } = [];
+    [JsonPropertyName("lab_keycard")] public string LabKeycard { get; set; } = "";
+    [JsonPropertyName("guns")] public List<MerchantGun> Guns { get; set; } = [];
+    [JsonPropertyName("calibers")] public Dictionary<string, MerchantCaliber> Calibers { get; set; } = new();
+
+    [JsonIgnore] private Dictionary<string, MerchantGun>? _guns;
+    [JsonIgnore] public Dictionary<string, MerchantGun> GunsByTpl => _guns ??= Guns.ToDictionary(g => g.Tpl);
+}
+
+public sealed class MerchantGun
+{
+    [JsonPropertyName("tpl")] public string Tpl { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("class")] public string Class { get; set; } = "";
+    [JsonPropertyName("calibers")] public List<string> Calibers { get; set; } = [];
+    [JsonPropertyName("magazine")] public string? Magazine { get; set; }
+}
+
+public sealed class MerchantCaliber
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    /// <summary>The round an unlocked gun comes with (the caliber's lowest penetration).</summary>
+    [JsonPropertyName("base")] public string Base { get; set; } = "";
 }
 
 public sealed class LootDef

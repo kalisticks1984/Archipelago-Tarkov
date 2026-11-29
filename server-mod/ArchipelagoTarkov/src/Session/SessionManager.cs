@@ -25,6 +25,7 @@ public class SessionManager(
     SPTarkov.Server.Core.Routers.EventOutputHolder eventOutputHolder,
     SPTarkov.Server.Core.Utils.HttpResponseUtil httpResponseUtil,
     SPTarkov.Server.Core.Utils.Cloners.ICloner cloner,
+    SPTarkov.Server.Core.Models.Spt.Tables.HideoutTable hideoutTable,
     CoreConfig coreConfig,
     IReadOnlyList<DependencyInjectionContainer> registrations
 ) : IOnLoad, IOnUpdate
@@ -43,6 +44,21 @@ public class SessionManager(
     public MerchantStock Merchant => merchant;
     public GameBridge Game => game;
     public SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderBase? TraderBase(MongoId traderId) => traderTable.GetTrader(traderId)?.Base;
+
+    /// <summary>
+    /// Every hideout craft (not the continuous ones: water collector, bitcoin farm) finishes in a second. Kept up on
+    /// every update, as other mods (SVM's production multiplier) may set the times after this one loaded.
+    /// </summary>
+    private void MakeCraftsInstant()
+    {
+        foreach (var recipe in hideoutTable.Production?.Recipes ?? [])
+        {
+            if (recipe.Continuous != true && recipe.ProductionTime is not 1)
+            {
+                recipe.ProductionTime = 1;
+            }
+        }
+    }
 
     /// <summary>A copy of a trader assort, to edit without touching SPT's own.</summary>
     public SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort CloneAssort(
@@ -153,6 +169,7 @@ public class SessionManager(
 
         // Another mod may switch insurance off for every trader after this one loaded (SVM does).
         Contracts.Instance?.EnsureServices();
+        MakeCraftsInstant();
 
         List<ApSession> sessions;
         lock (_lock)
