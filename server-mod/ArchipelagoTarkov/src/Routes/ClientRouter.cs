@@ -78,6 +78,7 @@ public class ClientRouter(JsonUtil jsonUtil, HttpResponseUtil httpResponseUtil)
                 ["messages"] = session.TakeClientMessages(),
                 ["kill"] = session.PendingDeathLinkKill,
                 ["cause"] = session.PendingDeathLinkCause ?? "",
+                ["refreshTrader"] = session.TakeMerchantRefresh() ? Game.Contracts.TraderId : "",
             };
         }
     }

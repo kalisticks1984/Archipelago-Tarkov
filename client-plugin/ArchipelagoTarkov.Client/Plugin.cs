@@ -24,7 +24,7 @@ namespace ArchipelagoTarkov.Client
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.pegzzzz.archipelago-tarkov.client";
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
 
         internal static ManualLogSource Log;
 
@@ -63,6 +63,7 @@ namespace ArchipelagoTarkov.Client
             TrackerWindow.ShowOnTasks = Config.Bind("Tracker", "Show on the Tasks screen", true,
                 "Open the tracker by itself while the Tasks screen is open.");
             TrackerWindow.HookTasksScreen(new Harmony(Guid + ".tracker"), Logger);
+            TraderRefresh.Hook(new Harmony(Guid + ".traders"), Logger);
             gameObject.AddComponent<TrackerWindow>();
 
             Logger.LogInfo($"Archipelago for Tarkov client {Version} loaded");
@@ -143,6 +144,11 @@ namespace ArchipelagoTarkov.Client
                 }
             }
 
+            if (!string.IsNullOrEmpty(response.refreshTrader))
+            {
+                TraderRefresh.Refresh(response.refreshTrader);
+            }
+
             if (response.kill && _deathLink.Value && GameAccess.InRaid())
             {
                 if (GameAccess.KillMainPlayer())
@@ -157,6 +163,7 @@ namespace ArchipelagoTarkov.Client
     [Serializable]
     public class PollResponse
     {
+        public string refreshTrader;
         public bool linked;
         public bool connected;
         public string[] messages;

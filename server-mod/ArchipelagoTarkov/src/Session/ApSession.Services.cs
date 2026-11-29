@@ -93,8 +93,19 @@ public sealed partial class ApSession
         return counts;
     }
 
+    private bool _merchantRefresh;
+
+    /// <summary>True once after the Archipelago trader's stock changed (the client plugin then reloads it).</summary>
+    public bool TakeMerchantRefresh()
+    {
+        var refresh = _merchantRefresh;
+        _merchantRefresh = false;
+        return refresh;
+    }
+
     private void ReceiveMerchantUnlock(ItemDef def, string from, bool startingItem)
     {
+        _merchantRefresh = true;
         if (startingItem || !ContractsMode || def.Str("line") is not { } line)
         {
             return;

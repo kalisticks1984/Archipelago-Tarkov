@@ -1301,6 +1301,9 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert set(DATA["merchant"]["starter_meds"]) <= on_sale()
         bases = {t["_id"]: t for t in k.call("/client/trading/api/traderSettings")}
         assert bases[ARCH]["nextResupply"] - time.time() <= RESTOCK_SECONDS + 5
+        # The client reloads a trader's stock from the profile's copy of its restock time: it follows the trader's.
+        wait(lambda: k.pmc()["TradersInfo"][ARCH].get("nextResupply") == {t["_id"]: t for t in k.call(
+            "/client/trading/api/traderSettings")}[ARCH]["nextResupply"] or None, timeout=20, what="restock time in sync")
     _()
 
     @step("contracts: an unlock item adds its next step (a gun bundle with magazines and ammo; Progressive meds)")
@@ -1316,6 +1319,8 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
             k.wait_for_bot(f"Received {names[line]}", start_count=n, timeout=30)
             step_ = plan["lines"][line][have]
             wait(lambda: set(step_) <= on_sale() or None, timeout=20, what=f"{line} step {have + 1} on sale")
+            # The client plugin is told to reload the Archipelago trader's stock.
+            assert k.poll_plugin().get("refreshTrader") == ARCH
             if line.startswith("weapons:"):
                 for gun in step_:
                     info = next(g for g in DATA["merchant"]["guns"] if g["tpl"] == gun)

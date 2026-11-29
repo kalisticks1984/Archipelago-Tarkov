@@ -179,7 +179,7 @@ public class GameBridge(
             return false;
         }
 
-        var changed = false;
+        var changed = SyncMerchantResupply(pmc);
         if (contractsMode)
         {
             // Only the Archipelago trader is open. Main traders keep the loyalty level their standing and the player
@@ -233,6 +233,25 @@ public class GameBridge(
         }
 
         return EnforceFleaBan(pmc, fleaLocked) || changed;
+    }
+
+    /// <summary>
+    /// The game client decides when to reload a trader's stock from the profile's copy of its restock time. SPT only
+    /// moves the trader's own timer, so for the Archipelago trader the profile's copy stays at the server start: the
+    /// client then thinks a restock is always due, refreshes over and over and can hit its own refresh cooldown, which
+    /// leaves the shop blank until a restart. Keep the profile's copy on the trader's timer.
+    /// </summary>
+    private bool SyncMerchantResupply(PmcData pmc)
+    {
+        var id = new MongoId(Contracts.TraderId);
+        if (pmc.TradersInfo is null || !pmc.TradersInfo.TryGetValue(id, out var info)
+            || traderTable.GetTrader(id)?.Base.NextResupply is not { } next || info.NextResupply == next)
+        {
+            return false;
+        }
+
+        info.NextResupply = next;
+        return true;
     }
 
     private static bool EnforceFleaBan(PmcData pmc, bool fleaLocked)
