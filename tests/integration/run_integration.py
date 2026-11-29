@@ -816,7 +816,7 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         n = c.bot_ids()
         c.say("status")
         t = c.wait_for_bot("Checks:", start_count=n, timeout=15)
-        assert "Customs" in t and "Skier" in t and "open" in t, t
+        assert "Customs" in t and "Skier" in t and "Flea Market: locked" in t, t
         c.say("items")
         t = c.wait_for_bot("Received so far", start_count=n, timeout=15)
         assert "Roubles (100,000)" in t, t
