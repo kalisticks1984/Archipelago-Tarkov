@@ -315,6 +315,25 @@ public class Contracts(
         }
     }
 
+    /// <summary>Add or change locale strings (every language); the game client sees them on its next start.</summary>
+    public void SetTexts(IReadOnlyDictionary<string, string> texts)
+    {
+        var changed = false;
+        foreach (var (key, value) in texts)
+        {
+            if (!_text.TryGetValue(key, out var old) || old != value)
+            {
+                _text[key] = value;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            RefreshLocales();
+        }
+    }
+
     private void RefreshLocales()
     {
         foreach (var (_, lazy) in locales.Global)

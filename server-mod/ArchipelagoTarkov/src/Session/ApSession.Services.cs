@@ -1,4 +1,6 @@
+using ArchipelagoTarkov.Ap;
 using ArchipelagoTarkov.Data;
+using ArchipelagoTarkov.Game;
 using SPTarkov.Server.Core.Extensions;
 using SPTarkov.Server.Core.Models.Eft.Match;
 
@@ -113,4 +115,81 @@ public sealed partial class ApSession
         var more = step.Count > 4 ? $" and {step.Count - 4} more" : "";
         Announce($"Received {def.Name} {from}. The Archipelago trader now sells {string.Join(", ", names)}{more}.");
     }
+
+    // ------------------------------------------------------------------ craftsanity: what each craft sends
+    private bool _craftsScouted;
+
+    /// <summary>Once per connection: ask the server what every craft check holds, to name its Archipelago item.</summary>
+    private void ScoutCrafts()
+    {
+        if (_craftsScouted)
+        {
+            return;
+        }
+
+        _craftsScouted = true;
+        var crafts = _data.Crafts.Select(c => c.LocationId).Where(State.SlotLocations.Contains).ToList();
+        if (crafts.Count > 0)
+        {
+            _client.Send(ApClient.LocationScoutsPacket(crafts));
+        }
+        else
+        {
+            NameCraftItems();
+        }
+    }
+
+    private void OnLocationInfo(System.Text.Json.Nodes.JsonObject packet)
+    {
+        if (packet["locations"] is not System.Text.Json.Nodes.JsonArray locations)
+        {
+            return;
+        }
+
+        foreach (var node in locations)
+        {
+            if (node is System.Text.Json.Nodes.JsonObject loc && loc["location"] is { } l && loc["item"] is { } i
+                && loc["player"] is { } p)
+            {
+                State.Scouted[l.GetValue<long>()] = [i.GetValue<long>(), p.GetValue<int>()];
+            }
+        }
+
+        _dirty = true;
+        NameCraftItems();
+    }
+
+    /// <summary>
+    /// Each craft check's Archipelago item is named after what it sends ("Customs Access for Bob"). The names live in
+    /// the locale, which the game client loads when it starts.
+    /// </summary>
+    private void NameCraftItems()
+    {
+        var texts = new Dictionary<string, string>();
+        foreach (var craft in _data.Crafts)
+        {
+            if (craft.StandIn.Length != 24 || !State.Scouted.TryGetValue(craft.LocationId, out var held) || held.Length < 2)
+            {
+                continue;
+            }
+
+            var owner = (int)held[1];
+            var item = _names.Item(held[0], owner);
+            var name = owner == State.SlotId ? $"{item} (yours)" : $"{item} for {_names.Player(owner)}";
+            texts[$"{craft.StandIn} Name"] = name;
+            texts[$"{craft.StandIn} ShortName"] = "AP";
+            texts[$"{craft.StandIn} Description"] =
+                $"{craft.Name}: the first craft of this recipe sends {name} to the multiworld. Later crafts give the " +
+                "real product. You can throw this item away.";
+        }
+
+        if (texts.Count > 0)
+        {
+            Contracts.Instance?.SetTexts(texts);
+        }
+    }
+
+    /// <summary>The Workbench shows a craft check's Archipelago item as the product of a recipe not yet crafted.</summary>
+    public string? CraftProductShown(string recipeId) =>
+        CraftTarget(recipeId) is { StandIn.Length: 24 } craft ? craft.StandIn : null;
 }

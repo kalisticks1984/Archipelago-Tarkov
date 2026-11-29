@@ -912,6 +912,12 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         }
         json.dump(prof, open(path, "w", encoding="utf-8"))
         spt_restart(os.path.join(WORK, "spt-craft.log"))
+        # The Workbench lists the check's Archipelago item, named after what the check sends.
+        shown = wait(lambda: {r["_id"]: r for r in c.call("/client/hideout/production/recipes")["recipes"]}
+                     .get(craft["recipe"], {}).get("endProduct") == craft["stand_in"] or None,
+                     timeout=30, what="the recipe shows its Archipelago item")
+        name = wait(lambda: (lambda n: n if n and (" for " in n or n.endswith("(yours)")) else None)(
+            c.locale("en").get(f"{craft['stand_in']} Name")), timeout=30, what="the item named after what it sends")
         before = {i["_id"] for i in c.pmc()["Inventory"]["items"]}
         result = c.item_event([{"Action": "HideoutTakeProduction", "recipeId": craft["recipe"],
                                 "timestamp": int(time.time())}])
@@ -920,9 +926,9 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert not any(i["_tpl"] == craft["product"] for i in new), "the first craft must not give its product"
         assert not any(i["_tpl"] == craft["product"] and i["_id"] not in before for i in c.pmc()["Inventory"]["items"])
         assert any(i["_tpl"] == craft["stand_in"] for i in c.pmc()["Inventory"]["items"]), "the craft's Archipelago item"
-        assert c.locale("en").get(f"{craft['stand_in']} Name") == craft["name"]
         live = {r["_id"]: r for r in c.call("/client/hideout/production/recipes")["recipes"]}
         assert live[craft["recipe"]]["productionTime"] <= 1, live[craft["recipe"]]["productionTime"]
+        assert live[craft["recipe"]]["endProduct"] == craft["product"], "after the check, the real product"
         assert craft["recipe"] in wait(lambda: state().get("craftsDone"), what="craft saved")
     _()
 

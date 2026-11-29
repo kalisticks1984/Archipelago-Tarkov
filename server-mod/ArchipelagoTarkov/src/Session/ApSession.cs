@@ -781,6 +781,7 @@ public sealed partial class ApSession
 
             if (_client.State == ApConnectionState.Connected)
             {
+                ScoutCrafts();
                 SendChecks();
                 CheckGoal();
             }
@@ -900,6 +901,10 @@ public sealed partial class ApSession
                 break;
             case "DataPackage":
                 _names.AddDataPackage(packet["data"]?["games"] as JsonObject);
+                NameCraftItems();
+                break;
+            case "LocationInfo":
+                OnLocationInfo(packet);
                 break;
             case "Bounced":
                 OnBounced(packet);
@@ -959,6 +964,7 @@ public sealed partial class ApSession
 
     private void OnConnected(JsonObject packet)
     {
+        _craftsScouted = false;
         var team = packet["team"]?.GetValue<int>() ?? 0;
         var slot = packet["slot"]?.GetValue<int>() ?? 0;
         var slotData = packet["slot_data"] as JsonObject;

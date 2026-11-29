@@ -39,7 +39,7 @@ public static class PatchInstaller
         typeof(ProfileCallbacks), typeof(EventOutputHolder), typeof(ProfileController), typeof(GameCallbacks),
         typeof(BotController), typeof(TraderAssortHelper), typeof(HideoutController), typeof(QuestHelper),
         typeof(AssortHelper), typeof(InsuranceController), typeof(SPTarkov.Server.Core.Services.Commerce.InsuranceService),
-        typeof(HealthController), typeof(SPTarkov.Server.Core.Helpers.InRaid.InRaidHelper),
+        typeof(HealthController), typeof(SPTarkov.Server.Core.Helpers.InRaid.InRaidHelper), typeof(DataCallbacks),
     ];
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> Ready = new();
@@ -96,6 +96,7 @@ public static class PatchInstaller
             new InsurancePricePatch(),
             new HealPatch(),
             new KeepGearPatch(),
+            new CraftRecipesPatch(),
         ];
 
         foreach (var patch in patches)

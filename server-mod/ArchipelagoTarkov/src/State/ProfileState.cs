@@ -63,6 +63,8 @@ public sealed class ProfileState
     [JsonPropertyName("hideoutBuilt")] public Dictionary<int, int> HideoutBuilt { get; set; } = new();
     /// <summary>Hideout Supplies: the upgrades ("area:level") already sent materials for.</summary>
     [JsonPropertyName("suppliedUpgrades")] public HashSet<string> SuppliedUpgrades { get; set; } = new();
+    /// <summary>Craftsanity: location id -> what it holds, from LocationScouts ("item", "player").</summary>
+    [JsonPropertyName("scouted")] public Dictionary<long, long[]> Scouted { get; set; } = new();
     /// <summary>PMC raids finished since the game was linked (kit grace raids).</summary>
     [JsonPropertyName("pmcRaids")] public int PmcRaids { get; set; }
     [JsonPropertyName("collectorWarned")] public bool CollectorWarned { get; set; }
@@ -166,6 +168,7 @@ public sealed class ProfileState
         LootFound.Clear();
         CraftsDone.Clear();
         HideoutBuilt.Clear();
+        Scouted.Clear();
         SuppliedUpgrades.Clear();
         PmcRaids = 0;
         GoalSent = false;

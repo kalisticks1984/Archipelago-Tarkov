@@ -12,6 +12,8 @@ using SPTarkov.Server.Core.Models.Eft.Hideout;
 using SPTarkov.Server.Core.Models.Eft.Insurance;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
 using SPTarkov.Server.Core.Services.Commerce;
+using SPTarkov.Server.Core.Callbacks;
+using SPTarkov.Server.Core.Models.Spt.Servers;
 
 namespace ArchipelagoTarkov.Patches;
 
@@ -127,5 +129,34 @@ public class KeepGearPatch : AbstractPatch
             session.KeepGearOnce = false;
             return false;
         }
+    }
+}
+
+/// <summary>
+/// client/hideout/production/recipes: for a linked profile, a recipe that is still a craft check lists the check's
+/// Archipelago item (named after what it sends, with the Archipelago icon) as its product.
+/// </summary>
+public class CraftRecipesPatch : AbstractPatch
+{
+    protected override MethodBase? GetTargetMethod() =>
+        PatchInstaller.Target(typeof(DataCallbacks), nameof(DataCallbacks.GetHideoutProduction));
+
+    [PatchPrefix]
+    public static bool Prefix(MongoId __2, ref ValueTask<StreamedJsonBody> __result)
+    {
+        try
+        {
+            if (SessionManager.Instance?.CraftRecipesFor(__2) is { } body)
+            {
+                __result = new ValueTask<StreamedJsonBody>(body);
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            SessionManager.Instance?.LogError($"hideout recipes: {ex}");
+        }
+
+        return true;
     }
 }

@@ -60,6 +60,40 @@ public class SessionManager(
         }
     }
 
+    /// <summary>
+    /// The hideout recipes for a linked profile with craft checks: those recipes list the check's Archipelago item as
+    /// their product. Null when nothing changes (SPT answers as usual).
+    /// </summary>
+    public SPTarkov.Server.Core.Models.Spt.Servers.StreamedJsonBody? CraftRecipesFor(MongoId sessionId)
+    {
+        var session = Get(sessionId.ToString());
+        var production = hideoutTable.Production;
+        if (session is null || production?.Recipes is null || !LootStandIns.CraftsReady)
+        {
+            return null;
+        }
+
+        var changed = false;
+        var recipes = new List<SPTarkov.Server.Core.Models.Eft.Hideout.HideoutProduction>(production.Recipes.Count);
+        lock (session)
+        {
+            foreach (var recipe in production.Recipes)
+            {
+                if (session.CraftProductShown(recipe.Id.ToString()) is { } standIn)
+                {
+                    recipes.Add(recipe with { EndProduct = new MongoId(standIn), Count = 1 });
+                    changed = true;
+                }
+                else
+                {
+                    recipes.Add(recipe);
+                }
+            }
+        }
+
+        return changed ? httpResponseUtil.GetStreamedBody(production with { Recipes = recipes }) : null;
+    }
+
     /// <summary>A copy of a trader assort, to edit without touching SPT's own.</summary>
     public SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort CloneAssort(
         SPTarkov.Server.Core.Models.Eft.Common.Tables.TraderAssort assort) => cloner.Clone(assort)!;
