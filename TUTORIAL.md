@@ -3,7 +3,7 @@
 This guide takes you from a working SPT install to playing Tarkov in an Archipelago multiworld.
 Setting up the mod takes about 10 minutes.
 
-> **Status: early release (v3.1.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
+> **Status: early release (v3.1.1, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
 > server, with a script standing in for the game client. It hasn't had a full in-game playthrough yet, so expect rough
 > edges. Please report problems (see [Reporting problems](#reporting-problems)).
 
@@ -292,8 +292,10 @@ one spawn per type per raid is swapped; the rest of that type is normal loot.
 - Once a type's check is sent, that type spawns normally from then on.
 - Bots never lose the ammo, magazines, meds or grenades they use themselves; those types only appear as Archipelago
   Items in loose loot and containers.
-- With the optional client plugin, Archipelago Items show the Archipelago symbol. Without it they look like a pack of
-  bolts with a violet background.
+- With the optional client plugin, Archipelago Items show the Archipelago symbol as their icon, and in raid (and in
+  the inspect view) they are a 3D Archipelago token: six coloured discs in a ring. Without the plugin they look like
+  a pack of bolts with a violet background. If the token ever looks wrong, set `Archipelago Item models = false` in
+  `BepInEx/config/com.pegzzzz.archipelago-tarkov.client.cfg` and restart the game to get the bolts back.
 
 ### The tracker
 
@@ -433,7 +435,7 @@ Your Archipelago progress lives in `SPT_Runtime\user\mods\ArchipelagoTarkov\prof
 
 **The SPT console doesn't show "Archipelago for Tarkov loaded"**
 Check that `ArchipelagoTarkov.dll` is at `SPT_Runtime\user\mods\ArchipelagoTarkov\ArchipelagoTarkov.dll`. The console
-lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.1.0 ... loaded`); on SPT older than 4.1.6, or 4.2
+lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.1.1 ... loaded`); on SPT older than 4.1.6, or 4.2
 and newer, it shows an error about the mod's SPT version instead (for SPT 4.0.13, use release 1.1.1). Look for red
 lines mentioning Archipelago.
 

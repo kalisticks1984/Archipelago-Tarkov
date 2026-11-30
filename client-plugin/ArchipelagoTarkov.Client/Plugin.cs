@@ -24,7 +24,7 @@ namespace ArchipelagoTarkov.Client
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.pegzzzz.archipelago-tarkov.client";
-        public const string Version = "1.2.0";
+        public const string Version = "1.3.0";
 
         internal static ManualLogSource Log;
 
@@ -56,6 +56,14 @@ namespace ArchipelagoTarkov.Client
             if (icons.Value)
             {
                 ArchipelagoIcons.Install(Logger);
+            }
+
+            var models = Config.Bind("General", "Archipelago Item models", true,
+                "Show Archipelago Items (loot, the Lab's caches, Workbench crafts) as the Archipelago token instead of a plain " +
+                "barter item (takes effect after restarting the game).");
+            if (models.Value)
+            {
+                ArchipelagoModels.Install(Logger);
             }
 
             TrackerWindow.Hotkey = Config.Bind("Tracker", "Toggle tracker", new KeyboardShortcut(KeyCode.F8),

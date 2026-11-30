@@ -36,7 +36,8 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
   fresh profile is a check (364; 453 checks in all with the other defaults).
 - **Lootsanity (optional):** pick item categories, and every item type in them is a check (up to ~3,200). The first
   spawn of an unchecked type in each raid is an *Archipelago Item*; extract with it to send the check. You never get
-  the original item. The client plugin draws these with the Archipelago symbol.
+  the original item. The client plugin shows these as a 3D Archipelago token,
+  with the Archipelago symbol as their icon.
 - **Insurance and healing:** the Archipelago trader insures and heals in both quest modes; YAML options switch either
   off and scale the insurance price. Barters (trades paid with items) are removed unless `trader_barters` is on.
 - **Kit grace raids:** with `starting_kit: replace`, dying in your first 5 PMC raids keeps your gear.
@@ -64,7 +65,7 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 
 ## Status
 
-Early release (v3.1.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
+Early release (v3.1.1). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
 script that makes the same requests as the game client, but it hasn't had a full in-game playthrough yet. Please
 [open an issue](https://github.com/Pegzzzz/Archipelago-Tarkov/issues) with your newest `SPT_Runtime\user\logs\spt` file if
 something goes wrong.

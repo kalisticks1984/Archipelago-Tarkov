@@ -13,7 +13,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>ArchipelagoTarkov.Client</AssemblyName>
     <RootNamespace>ArchipelagoTarkov.Client</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
