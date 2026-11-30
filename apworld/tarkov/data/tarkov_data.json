@@ -4,7 +4,7 @@
   "eft_build": "0.16.9.5.40743",
   "item_base": 76310000,
   "location_base": 76400000,
-  "data_hash": "f6a017ec1eb5c5e48a2abd036591ab0d3c45a6bc"
+  "data_hash": "2a36091b281b2bcc4923af8e41143c003a1c6b38"
  },
  "maps": [
   {
@@ -41071,69 +41071,6 @@
    "location_id": 76501114
   },
   {
-   "tpl": "5bd06f5d86f77427101ad47c",
-   "name": "Loot - Slender mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 16000,
-   "stand_in": "a9a9a938c533365eae54f1e6",
-   "location_id": 76501115
-  },
-  {
-   "tpl": "5bd0716d86f774171822ef4b",
-   "name": "Loot - Misha Mayorov mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a9273d70837bba623f83",
-   "location_id": 76501116
-  },
-  {
-   "tpl": "5bd071d786f7747e707b93a3",
-   "name": "Loot - Jason mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a9f03dfc3c734176874b",
-   "location_id": 76501117
-  },
-  {
    "tpl": "5bd073a586f7747e6f135799",
    "name": "Loot - Fake mustache",
    "category": "gear",
@@ -52905,69 +52842,6 @@
    "location_id": 76501711
   },
   {
-   "tpl": "5df8a6a186f77412640e2e80",
-   "name": "Loot - Christmas tree ornament (Red)",
-   "category": "barter",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a93e238c1d40061ff553",
-   "location_id": 76501712
-  },
-  {
-   "tpl": "5df8a72c86f77412640e2e83",
-   "name": "Loot - Christmas tree ornament (Silver)",
-   "category": "barter",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 10000,
-   "stand_in": "a9a9a94b1c31159d662eb085",
-   "location_id": 76501713
-  },
-  {
-   "tpl": "5df8a77486f77412672a1e3f",
-   "name": "Loot - Christmas tree ornament (Violet)",
-   "category": "barter",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 20000,
-   "stand_in": "a9a9a95d4b1becc57345ff08",
-   "location_id": 76501714
-  },
-  {
    "tpl": "5df8ce05b11454561e39243b",
    "name": "Loot - Knight's Armament Company SR-25 7.62x51 marksman rifle",
    "category": "weapons",
@@ -54432,27 +54306,6 @@
    "price": 42000,
    "stand_in": "a9a9a97232ad323c1ae05487",
    "location_id": 76501785
-  },
-  {
-   "tpl": "5e54f79686f7744022011103",
-   "name": "Loot - Pestily plague mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 94900,
-   "stand_in": "a9a9a940abd0f23e617e5d92",
-   "location_id": 76501786
   },
   {
    "tpl": "5e56991336989c75ab4f03f6",
@@ -61586,48 +61439,6 @@
    "location_id": 76502147
   },
   {
-   "tpl": "6176a40f0b8c0312ac75a3d3",
-   "name": "Loot - Ghoul mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 35533,
-   "stand_in": "a9a9a97a260c444dda4e4b72",
-   "location_id": 76502148
-  },
-  {
-   "tpl": "6176a48d732a664031271438",
-   "name": "Loot - Faceless mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 21125,
-   "stand_in": "a9a9a96fa9f28c7904ce5225",
-   "location_id": 76502149
-  },
-  {
    "tpl": "6176aca650224f204c1da3fb",
    "name": "Loot - HK G28 7.62x51 marksman rifle",
    "category": "weapons",
@@ -66230,69 +66041,6 @@
    "location_id": 76502385
   },
   {
-   "tpl": "62a5c2c98ec41a51b34739c0",
-   "name": "Loot - Ghoul mask (Ghoul)",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a9fac0b169c50a54abc6",
-   "location_id": 76502386
-  },
-  {
-   "tpl": "62a5c333ec21e50cad3b5dc6",
-   "name": "Loot - Spooky skull mask",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a981c82dde61a0c0978e",
-   "location_id": 76502387
-  },
-  {
-   "tpl": "62a5c41e8ec41a51b34739c3",
-   "name": "Loot - Slender mask (Mask)",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 15000,
-   "stand_in": "a9a9a9a8a3fd2d752bd5f819",
-   "location_id": 76502388
-  },
-  {
    "tpl": "62a61c988ec41a51b34758d5",
    "name": "Loot - Oakley SI Batwolf glasses",
    "category": "gear",
@@ -68568,40 +68316,6 @@
    "price": 19115,
    "stand_in": "a9a9a9d865aea71b7d0ef823",
    "location_id": 76502513
-  },
-  {
-   "tpl": "63a8970d7108f713591149f5",
-   "name": "Loot - Small Christmas gift",
-   "category": "gear",
-   "maps": [
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse"
-   ],
-   "bot_safe": true,
-   "price": 25000,
-   "stand_in": "a9a9a97659e7a406a74b174c",
-   "location_id": 76502514
-  },
-  {
-   "tpl": "63a898a328e385334e0640a5",
-   "name": "Loot - Christmas gift",
-   "category": "gear",
-   "maps": [
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse"
-   ],
-   "bot_safe": true,
-   "price": 50000,
-   "stand_in": "a9a9a9ee917b643211e2b45e",
-   "location_id": 76502515
   },
   {
    "tpl": "63ac5c9658d0485fc039f0b8",
@@ -79801,23 +79515,6 @@
    "location_id": 76503079
   },
   {
-   "tpl": "674da9cf0cb4bcde7103c07b",
-   "name": "Loot - Mystery Ranch Terraframe backpack (Christmas Edition)",
-   "category": "gear",
-   "maps": [
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse"
-   ],
-   "bot_safe": true,
-   "price": 59460,
-   "stand_in": "a9a9a953ec563b84f3776e81",
-   "location_id": 76503080
-  },
-  {
    "tpl": "674fe57721a9aa6be6045b96",
    "name": "Loot - SOK-12 Chaos Titan Quad Rail handguard",
    "category": "weapon_mods",
@@ -79944,27 +79641,6 @@
    "location_id": 76503086
   },
   {
-   "tpl": "67586af7036d7f3da60c3612",
-   "name": "Loot - Jar of pickles",
-   "category": "barter",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 93435,
-   "stand_in": "a9a9a930a5203b577ff6acb7",
-   "location_id": 76503087
-  },
-  {
    "tpl": "67586b7e49c2fa592e0d8ed9",
    "name": "Loot - Olivier salad box",
    "category": "barter",
@@ -80005,27 +79681,6 @@
    "price": 123525,
    "stand_in": "a9a9a960c5a6503be519143c",
    "location_id": 76503089
-  },
-  {
-   "tpl": "67586c61a0c49554ed0bb4a8",
-   "name": "Loot - SHYSHKA Christmas tree life extender",
-   "category": "barter",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 86634,
-   "stand_in": "a9a9a9db3484c15594b04718",
-   "location_id": 76503090
   },
   {
    "tpl": "675956062f6ddfe8ff0e2806",
@@ -80829,48 +80484,6 @@
    "price": 3400,
    "stand_in": "a9a9a93decfeeaf8db772b7c",
    "location_id": 76503129
-  },
-  {
-   "tpl": "675ac888803644528007b3f6",
-   "name": "Loot - Balaclava (White)",
-   "category": "gear",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 2643,
-   "stand_in": "a9a9a96a353910dbd42a79b5",
-   "location_id": 76503130
-  },
-  {
-   "tpl": "675ea3d6312c0a5c4e04e317",
-   "name": "Loot - RSP-30 reactive signal cartridge (Firework)",
-   "category": "weapons",
-   "maps": [
-    "factory",
-    "customs",
-    "woods",
-    "interchange",
-    "shoreline",
-    "reserve",
-    "lighthouse",
-    "streets",
-    "groundzero",
-    "labs"
-   ],
-   "bot_safe": true,
-   "price": 30000,
-   "stand_in": "a9a9a97eb1a9bbfcb8d41c27",
-   "location_id": 76503131
   },
   {
    "tpl": "676009ddb623f3b8ba079419",
@@ -90598,10 +90211,6 @@
     "size": 30
    },
    {
-    "tpl": "674da9cf0cb4bcde7103c07b",
-    "size": 30
-   },
-   {
     "tpl": "545cdae64bdc2d39198b4568",
     "size": 30
    },
@@ -90631,10 +90240,6 @@
    },
    {
     "tpl": "6034d2d697633951dc245ea6",
-    "size": 35
-   },
-   {
-    "tpl": "61b9e1aaef9a1b5d6a79899a",
     "size": 35
    },
    {

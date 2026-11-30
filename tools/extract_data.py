@@ -197,6 +197,36 @@ def as_list(value):
     return [value]
 
 
+# Seasonal event items are never checks (lootsanity or contract hand-ins): they only spawn during an event.
+EVENT_NAME = re.compile(r"christmas|new year|halloween|jack-o|santa", re.IGNORECASE)
+
+
+def event_items(spt_data_dir, items, locale):
+    """Item types that belong to a seasonal event: SPT's event loot and gear tables, and event names."""
+    path = os.path.join(spt_data_dir, "configs", "seasonalevents.json")
+    found = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if re.fullmatch(r"[0-9a-f]{24}", key):
+                    found.add(key)
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    if os.path.exists(path):
+        config = load(path)
+        walk(config.get("eventLoot"))
+        walk(config.get("eventGear"))
+    for tpl, item in items.items():
+        name = locale.get(f"{tpl} Name") or item.get("_name") or ""
+        if EVENT_NAME.search(name):
+            found.add(tpl)
+    return found
+
+
 def extract_loot(db, items, locale, location_name_to_key, out_path):
     """Lootsanity table: every item type that can be looted in a raid, its category, and where it spawns."""
     pass  # hashlib is imported at the top
@@ -262,8 +292,11 @@ def extract_loot(db, items, locale, location_name_to_key, out_path):
     used_names = {r["name"] for r in previous.values()}
     next_id = max(used_ids, default=LOCATION_BASE + LOOT_OFFSET - 1) + 1
 
+    events = event_items(os.path.dirname(db), items, locale)
     records = []
     for tpl in sorted(set(spawn_maps) | on_bots):
+        if tpl in events:
+            continue
         item = items.get(tpl)
         category = category_of.get(tpl)
         if item is None or category is None or item.get("_type") != "Item":
@@ -914,7 +947,10 @@ def main(spt_data_dir: str, out_path: str) -> None:
     # what each copy unlocks; these only name the lines.
     handbook = load(os.path.join(db, "templates", "handbook.json"))
     price_of = {entry["Id"]: int(entry.get("Price") or 0) for entry in handbook["Items"]}
-    merchant = extract_merchant(db, items, locale, load(os.path.join(db, "globals.json")), price_of)
+    # The Archipelago trader never sells seasonal event items either.
+    events = event_items(spt_data_dir, items, locale)
+    merchant = extract_merchant(db, {t: i for t, i in items.items() if t not in events}, locale,
+                                load(os.path.join(db, "globals.json")), price_of)
     names_used = {i["name"] for i in item_records}
 
     def unique(name, fallback):

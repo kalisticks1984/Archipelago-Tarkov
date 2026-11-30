@@ -24,7 +24,9 @@ namespace ArchipelagoTarkov.Client
         private static readonly object Marker = new object();
         private static PropertyInfo _stringTemplateId;
         private static MethodInfo _setSprite;
-        private static Sprite _sprite;
+        private static Texture2D _texture;
+        private static readonly System.Collections.Generic.Dictionary<int, Sprite> Sprites =
+            new System.Collections.Generic.Dictionary<int, Sprite>();
         private static bool _spriteFailed;
         private static bool _settingOurs;
         private static ManualLogSource _log;
@@ -58,7 +60,7 @@ namespace ArchipelagoTarkov.Client
         }
 
         // ItemIconCreator.GetItemIcon(Item item, ref IntVec2 size, bool ...) -> ItemIcon
-        private static void GetItemIconPostfix(object __0, object __result)
+        private static void GetItemIconPostfix(object __0, object __result, object[] __args)
         {
             try
             {
@@ -72,7 +74,7 @@ namespace ArchipelagoTarkov.Client
                     return;
                 }
 
-                var sprite = Symbol();
+                var sprite = Symbol(RequestedPixels(__args));
                 if (sprite == null)
                 {
                     return;
@@ -102,11 +104,60 @@ namespace ArchipelagoTarkov.Client
             return _settingOurs || __instance == null || !Ours.TryGetValue(__instance, out _);
         }
 
-        private static Sprite Symbol()
+        /// <summary>
+        /// The icon size the game asked for, in pixels (its smaller side; 64 for a 1x1 item). The game shows an icon at
+        /// the sprite's native size and only sometimes scales it to the cell (not for items in unsearched containers),
+        /// so the symbol's sprite must be exactly that size.
+        /// </summary>
+        private static int RequestedPixels(object[] args)
         {
-            if (_sprite != null || _spriteFailed)
+            try
             {
-                return _sprite;
+                var size = args != null && args.Length > 1 ? args[1] : null;
+                if (size != null)
+                {
+                    var t = size.GetType();
+                    var x = Convert.ToInt32(AccessTools.Field(t, "X")?.GetValue(size) ?? AccessTools.Property(t, "X")?.GetValue(size, null));
+                    var y = Convert.ToInt32(AccessTools.Field(t, "Y")?.GetValue(size) ?? AccessTools.Property(t, "Y")?.GetValue(size, null));
+                    if (x > 0 && y > 0)
+                    {
+                        return Math.Min(x, y);
+                    }
+                }
+            }
+            catch
+            {
+                // fall through to a 1x1 cell
+            }
+
+            return 64;
+        }
+
+        private static Sprite Symbol(int pixels)
+        {
+            if (Sprites.TryGetValue(pixels, out var cached) && cached != null)
+            {
+                return cached;
+            }
+
+            var texture = Texture();
+            if (texture == null)
+            {
+                return null;
+            }
+
+            // Native size = texture size * 100 / pixelsPerUnit (the UI's reference is 100 pixels per unit).
+            var sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f),
+                100f * texture.width / pixels);
+            Sprites[pixels] = sprite;
+            return sprite;
+        }
+
+        private static Texture2D Texture()
+        {
+            if (_texture != null || _spriteFailed)
+            {
+                return _texture;
             }
 
             try
@@ -145,7 +196,7 @@ namespace ArchipelagoTarkov.Client
                 texture.SetPixels32(pixels);
                 texture.filterMode = FilterMode.Point; // pixel art: keep it crisp
                 texture.Apply(false, true);
-                _sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+                _texture = texture;
             }
             catch (Exception ex)
             {
@@ -153,7 +204,7 @@ namespace ArchipelagoTarkov.Client
                 _log?.LogWarning($"Archipelago: could not load the Archipelago icon ({ex.Message}).");
             }
 
-            return _sprite;
+            return _texture;
         }
     }
 }
