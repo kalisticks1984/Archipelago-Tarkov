@@ -28,6 +28,8 @@ public sealed class ContractSet
     /// <summary>Contracts before the Kappa one.</summary>
     public int Count { get; set; }
     public MongoId KappaId => QuestIds[0];
+    /// <summary>Contract index -> its description (the text is also its locale key).</summary>
+    public Dictionary<int, string> Descriptions { get; } = new();
 }
 
 /// <summary>
@@ -444,7 +446,8 @@ public class Contracts(
         // Name and description are their own locale keys: a client that loaded its locale before these contracts
         // existed still shows the text.
         _text[name] = name;
-        _text[descriptionText] = descriptionText;
+        _text.TryAdd(descriptionText, descriptionText);
+        set.Descriptions[index] = descriptionText;
         foreach (var key in new[] { "successMessageText", "failMessageText", "startedMessageText", "acceptPlayerMessage",
                      "declinePlayerMessage", "completePlayerMessage", "changeQuestMessageText", "note" })
         {

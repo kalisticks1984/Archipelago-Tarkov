@@ -155,7 +155,7 @@ class ContractWriter:
         for n in range(1, self.count + 1):
             progress = (n - 1) / max(1, self.count - 1)
             objectives, own = self._objectives(progress)
-            own = own.merge(Requirement(level=round(3 + progress * 50)))
+            own = own.merge(Requirement(level=round(3 + progress * 50), gear=contract_gear(objectives, progress)))
             if n <= FIRST_OPEN:
                 prereqs = []
             else:
@@ -187,6 +187,7 @@ class ContractWriter:
             objective["count"] = 1
             kappa_objectives.append(objective)
             kappa_own = kappa_own.merge(r)
+        kappa_own = kappa_own.merge(Requirement(gear=2))
         kappa = Contract(index=0, title="Kappa", objectives=kappa_objectives, prereqs=list(range(1, self.count + 1)),
                          client=None, xp=50_000, roubles=0, standing=0.0, own=kappa_own)
         req = kappa_own
@@ -194,6 +195,27 @@ class ContractWriter:
             req = req.merge(c.requirement)
         kappa.requirement = req
         return list(contracts.values()) + [kappa]
+
+
+HARD_MAPS = {"labs", "streets", "lighthouse", "reserve", "interchange"}
+
+
+def contract_gear(objectives: List[dict], progress: float) -> int:
+    """How well equipped a contract expects you to be (gear_logic): bosses need good armor, ammo and meds; PMC hunts
+    and the harder maps decent ones; and the line expects better gear as it goes."""
+    gear = 0
+    for o in objectives:
+        if o["type"] == "boss":
+            gear = max(gear, 2)
+        elif o["type"] == "kill" and o["target"] == "pmc" and o["count"] >= 3:
+            gear = max(gear, 1)
+        if o.get("map") in HARD_MAPS:
+            gear = max(gear, 1)
+    if progress >= 0.85:
+        gear = max(gear, 2)
+    elif progress >= 0.55:
+        gear = max(gear, 1)
+    return gear
 
 
 def write_contracts(random, count: int, start_map: str) -> List[Contract]:

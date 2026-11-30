@@ -139,7 +139,8 @@ public sealed partial class ApSession
                 }
             }
 
-            yield return (index == 0 ? "Contract - Kappa" : contract.GetProperty("title").GetString() ?? $"Contract {index}", maps);
+            yield return (WithSends(index == 0 ? "Contract - Kappa" : contract.GetProperty("title").GetString() ?? $"Contract {index}",
+                location), maps);
         }
     }
 
@@ -194,7 +195,7 @@ public sealed partial class ApSession
                 continue; // only quests you have taken: the rest can't be done in this raid anyway
             }
 
-            AddQuest(q.LocationName ?? q.Name, q.ObjectiveMaps.SelectMany(m => m));
+            AddQuest(WithSends(q.LocationName ?? q.Name, id), q.ObjectiveMaps.SelectMany(m => m));
         }
 
         var maps = _data.Maps.Where(m => IsMapUnlocked(m.Key))
@@ -206,9 +207,15 @@ public sealed partial class ApSession
             var quests = questsByMap.GetValueOrDefault(map.Key) ?? [];
             groups.Add(new TrackerGroup("Quests in progress", quests));
             groups.Add(new TrackerGroup("Extractions", _data.Extracts
-                .Where(e => e.Map == map.Key && Pending(e.LocationId)).Select(e => e.Name).ToList()));
+                .Where(e => e.Map == map.Key && Pending(e.LocationId)).Select(e => WithSends(e.Name, e.LocationId)).ToList()));
             groups.Add(new TrackerGroup("Bosses", _data.Bosses
-                .Where(b => b.Maps.Contains(map.Key) && Pending(b.LocationId)).Select(b => b.Name.Replace("Boss - ", "")).ToList()));
+                .Where(b => b.Maps.Contains(map.Key) && Pending(b.LocationId))
+                .Select(b => WithSends(b.Name.Replace("Boss - ", ""), b.LocationId)).ToList()));
+            if (map.Key == "labs")
+            {
+                groups.Add(new TrackerGroup("Keycard caches (where the keycards spawn)", _data.LabsCaches
+                    .Where(c => Pending(c.LocationId)).Select(c => WithSends(c.Name.Replace("The Lab - ", ""), c.LocationId)).ToList()));
+            }
             if (current && LootPlacesThisRaid.Count > 0)
             {
                 groups.Add(new TrackerGroup("Archipelago Items this raid", LootPlacesThisRaid.ToList()));
@@ -233,7 +240,8 @@ public sealed partial class ApSession
             var next = _data.Kills.Where(k => k.Target == target && Pending(k.LocationId)).OrderBy(k => k.Count).FirstOrDefault();
             if (next != null)
             {
-                kills.Add($"{next.Name.Replace("Kills - ", "")} ({State.KillCounts.GetValueOrDefault(target)}/{next.Count})");
+                kills.Add(WithSends($"{next.Name.Replace("Kills - ", "")} ({State.KillCounts.GetValueOrDefault(target)}/{next.Count})",
+                    next.LocationId));
             }
         }
 

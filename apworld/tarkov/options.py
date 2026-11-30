@@ -177,6 +177,21 @@ class Craftsanity(DefaultOnToggle):
     display_name = "Craftsanity"
 
 
+class GearLogic(DefaultOnToggle):
+    """Contracts only: the logic expects you to be equipped for a check. Boss kills and late contracts wait until the
+    Archipelago trader sells class 4 armor, a gun with tier 2 ammo for it and a few meds; PMC hunts, the harder maps,
+    the Lab's keycard caches and the middle of the contract line wait for class 3 armor and tier 1 ammo. The gun, ammo,
+    armor and medication unlocks become progression items. Off: any check is in logic with the starter pistol."""
+    display_name = "Gear Logic"
+
+
+class LabsCaches(DefaultOnToggle):
+    """The Lab: one Archipelago item per keycard color (Black, Green, Red, Yellow, Violet, Residential), spawned at
+    one of the spots where that keycard can spawn, a new spot every raid. Extract with it to send the check (it is
+    lost if you die with it outside your secure container)."""
+    display_name = "Labs Keycard Caches"
+
+
 class WeaponUnlocks(Choice):
     """Contracts only: how the Archipelago trader's guns are unlocked (each comes with a magazine and its basic ammo).
 
@@ -334,6 +349,8 @@ class TarkovOptions(PerGameCommonOptions):
     lootsanity_progression: LootsanityProgression
     craftsanity: Craftsanity
     weapon_unlocks: WeaponUnlocks
+    gear_logic: GearLogic
+    labs_caches: LabsCaches
     shop_randomizer: ShopRandomizer
     shop_reshuffle: ShopReshuffle
     shop_stock: ShopStock

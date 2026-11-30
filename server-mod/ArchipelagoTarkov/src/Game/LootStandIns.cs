@@ -53,6 +53,7 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
     public void Register(TarkovData data)
     {
         RegisterCrafts(data);
+        RegisterLabsCaches(data);
         var created = 0;
         foreach (var loot in data.Loot)
         {
@@ -119,6 +120,103 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
             logger.Error($"[Archipelago] lootsanity: only {created}/{data.Loot.Count} Archipelago Item templates could be " +
                          "added; lootsanity is switched off (no item will be replaced).");
         }
+    }
+
+    /// <summary>True once the Labs keycard caches' Archipelago items exist.</summary>
+    public static bool LabsCachesReady { get; private set; }
+
+    private void RegisterLabsCaches(TarkovData data)
+    {
+        var created = 0;
+        foreach (var cache in data.LabsCaches)
+        {
+            try
+            {
+                var color = cache.Name.Replace("The Lab - ", "");
+                var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
+                {
+                    ItemTplToClone = new MongoId(BaseTemplate),
+                    ParentId = new MongoId(BaseParent),
+                    NewId = new MongoId(cache.StandIn),
+                    NewItemName = "archipelago_labs_cache",
+                    OverrideProperties = new TemplateItemProperties
+                    {
+                        ExaminedByDefault = true,
+                        CanSellOnRagfair = false,
+                        CanRequireOnRagfair = false,
+                        InsuranceDisabled = true,
+                        IsUnsaleable = true,
+                        IsUnbuyable = true,
+                        QuestItem = false,
+                        BackgroundColor = "violet",
+                        Weight = 0.05,
+                        StackMaxSize = 1,
+                    },
+                    AddToHandbook = true,
+                    HandbookParentId = HandbookParent,
+                    HandbookPriceRoubles = 1,
+                    FleaPriceRoubles = 1,
+                    AddToFleaPriceDb = false,
+                    Locales = new Dictionary<string, LocaleDetails>
+                    {
+                        ["en"] = new()
+                        {
+                            Name = $"Archipelago Item ({color})",
+                            ShortName = "AP",
+                            Description = $"An Archipelago check: the {color}. Extract with it to send the check. It is " +
+                                          "lost if you die with it outside your secure container.",
+                        },
+                    },
+                }, typeof(LootStandIns).Assembly);
+                if (result.Success)
+                {
+                    created++;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Warning($"[Archipelago] Labs cache {cache.Name} failed: {ex.Message}");
+            }
+        }
+
+        LabsCachesReady = created == data.LabsCaches.Count && created > 0;
+    }
+
+    /// <summary>The Lab: the caches still to find this raid, each at a random spot where its keycard can spawn.</summary>
+    public static List<SpawnpointTemplate> AddLabsCaches(List<SpawnpointTemplate> loot, IEnumerable<LabsCacheDef> caches, Random rng)
+    {
+        var template = loot.FirstOrDefault(sp => sp.IsContainer != true && sp.Items?.Any() == true);
+        if (template is null || !LabsCachesReady)
+        {
+            return loot;
+        }
+
+        var result = loot.ToList();
+        foreach (var cache in caches)
+        {
+            if (cache.Spots.Count == 0)
+            {
+                continue;
+            }
+
+            var spot = cache.Spots[rng.Next(cache.Spots.Count)];
+            var id = new MongoId();
+            result.Add(template with
+            {
+                Id = $"archipelago_{cache.Key}_cache",
+                IsContainer = false,
+                UseGravity = true,
+                RandomRotation = false,
+                IsAlwaysSpawn = true,
+                IsGroupPosition = false,
+                GroupPositions = [],
+                Position = new Vector3 { X = (float)spot[0], Y = (float)spot[1], Z = (float)spot[2] },
+                Root = id.ToString(),
+                Items = [new SptLootItem { Id = id, Template = new MongoId(cache.StandIn), Upd = new Upd { StackObjectsCount = 1 } }],
+            });
+        }
+
+        return result;
     }
 
     /// <summary>

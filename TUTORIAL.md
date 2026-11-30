@@ -3,7 +3,7 @@
 This guide takes you from a working SPT install to playing Tarkov in an Archipelago multiworld.
 Setting up the mod takes about 10 minutes.
 
-> **Status: early release (v3.0.1, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
+> **Status: early release (v3.1.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
 > server, with a script standing in for the game client. It hasn't had a full in-game playthrough yet, so expect rough
 > edges. Please report problems (see [Reporting problems](#reporting-problems)).
 
@@ -126,6 +126,8 @@ Open `Escape.from.Tarkov.yaml` in a text editor (Notepad works).
 | `lootsanity` | none | Item categories whose item types become checks: any of `barter`, `keys`, `medication`, `provisions`, `ammo`, `weapons`, `weapon_mods`, `gear`, `info`, `maps`, `special_equipment`, `money`. See [Lootsanity](#lootsanity) |
 | `lootsanity_progression` | `false` | Let loot checks hold progression items. Off by default: some items are very rare spawns |
 | `craftsanity` | `true` | The first craft of each Workbench recipe (65 with contracts, 84 with vanilla quests) is a check. See [Craftsanity](#craftsanity) |
+| `gear_logic` | `true` | Contracts: the logic waits until the Archipelago trader sells the gear a check needs (see [Gear logic](#gear-logic)). The gun, ammo, armor and medication unlocks become progression items |
+| `labs_caches` | `true` | One Archipelago item per Labs keycard color (Black, Green, Red, Yellow, Violet, Residential), at a spot where that keycard can spawn; extract with it for the check |
 | `weapon_unlocks` | `bundles` | Contracts: how the Archipelago trader's guns unlock: `bundles` (one item per weapon class, each copy adds the next few guns) or `individual` (one item per gun, about 145: needs a game with many checks) |
 | `shop_randomizer` | `vanilla` | Randomize the seven main traders' stock: `vanilla`, `same_category` (ammo stays ammo, meds stay meds) or `anything`. Not checks. See [Randomized shops](#randomized-shops) |
 | `shop_reshuffle` | `per_seed` | When randomized shops change: `per_seed` (fixed for the whole game) or `every_restock` |
@@ -299,8 +301,30 @@ With the client plugin, press **F8** (or open the **Tasks** screen) for the Arch
 unlocked it lists what is left there: quests you have taken with objectives on that map, extractions, bosses that
 spawn there, and how many loot checks can spawn there. During a raid the current map comes first and lists where this
 raid's Archipelago Items are (in which container, on the ground, or carried by which bot). Below that: the next kill
-milestones and checks that work on any map. The key and the Tasks-screen behaviour can be changed in the BepInEx
+milestones and checks that work on any map. Each line also says what the check sends and to whom ("Customs Access
+for Bob", or "(yours)"), and a contract's description in the Tasks screen ends with what it sends (after a game
+restart once connected). The key and the Tasks-screen behaviour can be changed in the BepInEx
 config (F12 with the configuration manager).
+
+### Gear logic
+
+With contracts and `gear_logic` on (the default), some checks wait until the Archipelago trader sells the gear for
+them, from your seed's own unlock order:
+
+| | needs |
+|---|---|
+| PMC hunts (3+), contracts on Labs, Streets, Lighthouse, Reserve and Interchange, the middle of the contract line, the Labs keycard caches, 10+ PMC kill milestones | class 3 armor, a gun you can buy with ammo of penetration tier 1 (20+) for it, 2 meds steps |
+| Boss kills (contracts and boss checks), the last part of the line, Kappa | class 4 armor, tier 2 ammo (30+) for a gun you can buy, 4 meds steps |
+
+So the guns, Progressive ammo, armor and medication unlocks are progression items and land where the multiworld
+needs them.
+
+### The Lab's keycard caches
+
+With `labs_caches` on (the default), every Labs raid has one violet Archipelago item per keycard color you haven't
+found yet (Black, Green, Red, Yellow, Violet and Residential), each at one of the spots where that keycard itself can
+spawn, a different one each raid. Extract with it to send its check (on death, only one in your secure container
+counts). The tracker lists the caches still to find.
 
 ### Craftsanity
 
@@ -409,7 +433,7 @@ Your Archipelago progress lives in `SPT_Runtime\user\mods\ArchipelagoTarkov\prof
 
 **The SPT console doesn't show "Archipelago for Tarkov loaded"**
 Check that `ArchipelagoTarkov.dll` is at `SPT_Runtime\user\mods\ArchipelagoTarkov\ArchipelagoTarkov.dll`. The console
-lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.0.1 ... loaded`); on SPT older than 4.1.6, or 4.2
+lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.1.0 ... loaded`); on SPT older than 4.1.6, or 4.2
 and newer, it shows an error about the mod's SPT version instead (for SPT 4.0.13, use release 1.1.1). Look for red
 lines mentioning Archipelago.
 

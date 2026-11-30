@@ -1429,6 +1429,49 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert not short, short
     _()
 
+    @step("The Lab: each keycard color's cache spawns where that keycard can; extracting with one sends its check")
+    def _():
+        n = k.bot_ids()
+        server.command("/send Contractor The Lab Access")
+        k.wait_for_bot("Received The Lab Access", start_count=n, timeout=30)
+        caches = {c["stand_in"]: c for c in DATA["labs_caches"]}
+        st = json.load(open(os.path.join(MOD_DIR, "profiles", f"{k.session}.json"), encoding="utf-8"))
+        pending = {sid for sid, c in caches.items() if c["location_id"] not in set(st.get("checked", []))}
+        start = k.raid_start("laboratory", loot=True)
+        placed = {}
+        for sp in start["locationLoot"]["Loot"]:
+            for it in sp.get("Items") or []:
+                if it["_tpl"] in caches:
+                    placed[it["_tpl"]] = sp["Position"]
+        assert set(placed) == pending, (sorted(caches[x]["key"] for x in placed), sorted(caches[x]["key"] for x in pending))
+        for sid, pos in placed.items():
+            spot = [round(pos["x"], 3), round(pos["y"], 3), round(pos["z"], 3)]
+            assert any(all(abs(a - b) < 0.01 for a, b in zip(spot, s_)) for s_ in caches[sid]["spots"]), (caches[sid]["key"], spot)
+        # (Another slot reaching its goal can collect its items from these caches: then they are done and don't spawn.)
+        tracker = k.call("/archipelago/client/tracker", method="GET")
+        labs = next(m for m in tracker["maps"] if m["key"] == "labs")
+        group = next((g for g in labs["groups"] if g["title"].startswith("Keycard caches")), {"count": 0})
+        assert group["count"] == len(pending), group
+        picked = caches[next(iter(pending))] if pending else None
+        if picked:
+            profile = put_in_profile(k.pmc(), [picked["stand_in"]], "pockets")
+            k.raid_end(start["serverId"], "Survived", exit_name="lab_Elevator_Med", profile=profile)
+            contractor.wait_checked(picked["location_id"], timeout=30)
+        else:
+            k.raid_end(start["serverId"], "Survived", exit_name="lab_Elevator_Med")
+    _()
+
+    @step("the tracker and contracts say what each check sends")
+    def _():
+        tracker = wait(lambda: (lambda t: t if any(" - " in e and (" for " in e or e.endswith("(yours)"))
+                                                   for m in t["maps"] for g in m["groups"] for e in g["entries"]) else None)(
+            k.call("/archipelago/client/tracker", method="GET")), timeout=30, what="tracker lines with what they send")
+        loc = k.locale("en")
+        quests = contract_quests()
+        texts = [loc.get(q["description"], "") for q in quests.values()]
+        assert any("Sends to the multiworld:" in t for t in texts), "contract descriptions say what they send"
+    _()
+
     @step("contracts: the Kappa contract needs every contract, rewards the Kappa container and is the goal")
     def _():
         mark = contractor.mark()

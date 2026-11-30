@@ -19,6 +19,7 @@ class TestSmallGame(TarkovTestBase):
         "max_quest_level": 15,
         "quest_traders": ["Prapor", "Therapist", "Skier"],
         "craftsanity": False,
+        "labs_caches": False,
         "extracts_per_map": 0,
         "kill_milestones": "off",
         "boss_checks": False,

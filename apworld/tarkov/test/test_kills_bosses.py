@@ -35,6 +35,8 @@ class TestKillBossData(unittest.TestCase):
 
 
 class TestDefaultKillsAndBosses(TarkovTestBase):
+    options = {"gear_logic": False}  # map logic alone (gear logic is tested in test_hideout_services)
+
     def test_short_milestones_and_all_bosses(self) -> None:
         names = _names(self)
         kills = {n for n in names if n.startswith("Kills - ")}

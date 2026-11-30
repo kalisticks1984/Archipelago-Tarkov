@@ -24,6 +24,7 @@ public sealed class TarkovData
     [JsonPropertyName("items")] public List<ItemDef> Items { get; set; } = [];
     [JsonPropertyName("contracts")] public List<ContractDef> Contracts { get; set; } = [];
     [JsonPropertyName("merchant")] public MerchantCatalog Merchant { get; set; } = new();
+    [JsonPropertyName("labs_caches")] public List<LabsCacheDef> LabsCaches { get; set; } = [];
 
     /// <summary>Archipelago contracts: contract index (0 = Kappa) -> its check.</summary>
     [JsonIgnore] public Dictionary<int, long> ContractLocations { get; private set; } = new();
@@ -116,6 +117,20 @@ public sealed class TarkovData
             LootByStandIn[l.StandIn] = l;
             LootLocationIds.Add(l.LocationId);
             LocationNames[l.LocationId] = l.Name;
+        }
+
+        // Labs keycard caches work like lootsanity items: a stand-in brought out of the raid sends the check.
+        foreach (var c in LabsCaches)
+        {
+            c.Loot = new LootDef
+            {
+                Tpl = c.Tpl, Name = c.Name, Category = "labs_cache", Maps = ["labs"], StandIn = c.StandIn,
+                LocationId = c.LocationId,
+            };
+            LootByTpl[c.Tpl] = c.Loot;
+            LootByStandIn[c.StandIn] = c.Loot;
+            LootLocationIds.Add(c.LocationId);
+            LocationNames[c.LocationId] = c.Name;
         }
 
         foreach (var c in Crafts)
@@ -287,6 +302,19 @@ public sealed class CraftDef
     [JsonPropertyName("location_id")] public long LocationId { get; set; }
     /// <summary>The Archipelago item (named after the check) the first craft gives instead of the product.</summary>
     [JsonPropertyName("stand_in")] public string StandIn { get; set; } = "";
+}
+
+/// <summary>The Lab: an Archipelago item at a spot where one keycard color can spawn.</summary>
+public sealed class LabsCacheDef
+{
+    [JsonPropertyName("key")] public string Key { get; set; } = "";
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    [JsonPropertyName("keycard")] public string Keycard { get; set; } = "";
+    [JsonPropertyName("tpl")] public string Tpl { get; set; } = "";
+    [JsonPropertyName("stand_in")] public string StandIn { get; set; } = "";
+    [JsonPropertyName("spots")] public List<double[]> Spots { get; set; } = [];
+    [JsonPropertyName("location_id")] public long LocationId { get; set; }
+    [JsonIgnore] public LootDef Loot { get; set; } = new();
 }
 
 /// <summary>Contracts: what the Archipelago merchant can sell (tools/merchant_catalog.py).</summary>

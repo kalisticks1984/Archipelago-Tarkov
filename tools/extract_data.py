@@ -102,6 +102,16 @@ STAND_IN_PREFIX = "a9a9a9"
 CRAFT_OFFSET = 200_000
 # Archipelago contracts (quest_mode: archipelago_contracts): the seed writes the contracts, the names are fixed.
 CONTRACT_OFFSET = 300_000
+# The Lab: one Archipelago item per keycard color, at a spot where that keycard can spawn.
+LABS_CACHE_OFFSET = 400_000
+LABS_KEYCARDS = [  # (key, color, keycard template)
+    ("black", "Black", "5c1d0f4986f7744bb01837fa"),
+    ("green", "Green", "5c1d0dc586f7744baf2e7b79"),
+    ("red", "Red", "5c1d0efb86f7744baf2e7b7b"),
+    ("yellow", "Yellow", "5c1d0d6d86f7744bb2683e1f"),
+    ("violet", "Violet", "5c1e495a86f7743109743dfb"),
+    ("residential", "Residential", "6711039f9e648049e50b3307"),
+]
 CONTRACT_MAX = 200
 CRAFT_MAX = 10_000
 
@@ -763,6 +773,28 @@ def main(spt_data_dir: str, out_path: str) -> None:
     next_craft_id = max((r["location_id"] for r in previous_crafts.values()),
                         default=LOCATION_BASE + CRAFT_OFFSET - 1) + 1
     # Contract n is "Contract n"; the last contract of every seed (the Kappa one) has its own name.
+    # Labs keycard caches: the loose-loot spots where each keycard can spawn.
+    labs_loot = load(os.path.join(db, "locations", "laboratory", "looseLoot.json"))
+    labs_cache_records = []
+    for n, (key, color, keycard) in enumerate(LABS_KEYCARDS):
+        spots = []
+        for sp in labs_loot.get("spawnpoints", []) + labs_loot.get("spawnpointsForced", []):
+            templates = {i.get("_tpl") for i in sp["template"].get("Items", [])}
+            if keycard in templates:
+                pos = sp["template"]["Position"]
+                spots.append([round(pos["x"], 3), round(pos["y"], 3), round(pos["z"], 3)])
+        if not spots:
+            continue
+        labs_cache_records.append({
+            "key": key,
+            "name": f"The Lab - {color} Keycard Cache",
+            "keycard": keycard,
+            "tpl": f"labs_cache:{key}",
+            "stand_in": STAND_IN_PREFIX + "1ab" + hashlib.sha1(f"archipelago-labs:{key}".encode()).hexdigest()[:15],
+            "spots": sorted({tuple(x) for x in spots}),
+            "location_id": LOCATION_BASE + LABS_CACHE_OFFSET + n,
+        })
+
     contract_records = [{"index": 0, "name": "Contract - Kappa", "location_id": LOCATION_BASE + CONTRACT_OFFSET}]
     contract_records += [{"index": n, "name": f"Contract {n}", "location_id": LOCATION_BASE + CONTRACT_OFFSET + n}
                          for n in range(1, CONTRACT_MAX + 1)]
@@ -922,6 +954,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
     lines += [f"loc:{r['location_id']}:{r['name']}:{r['tpl']}:{r['stand_in']}" for r in loot_records]
     lines += [f"loc:{r['location_id']}:{r['name']}:{r['recipe']}" for r in craft_records]
     lines += [f"loc:{c['location_id']}:{c['name']}" for c in contract_records]
+    lines += [f"loc:{c['location_id']}:{c['name']}:{c['stand_in']}" for c in labs_cache_records]
     data_hash = hashlib.sha1("\n".join(sorted(lines)).encode("utf-8")).hexdigest()
 
     data = OrderedDict()
@@ -949,6 +982,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
     data["loot"] = loot_records
     data["crafts"] = craft_records
     data["contracts"] = contract_records
+    data["labs_caches"] = labs_cache_records
     data["items"] = item_records
     data["merchant"] = merchant
 

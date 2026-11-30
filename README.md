@@ -22,6 +22,11 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 - **One trader:** with contracts, every other trader is locked. The Archipelago trader starts with a pistol, an AI-2,
   a bandage and a splint; guns (in class bundles or one by one) and Progressive stock for ammo per caliber, meds,
   armor, helmets, backpacks, food, attachments, keys, stims and headsets are items.
+- **Gear logic (contracts):** boss kills, PMC hunts and late contracts wait until the Archipelago trader sells the
+  armor, ammo and meds for them, so gun, ammo, armor and med unlocks are progression.
+- **Labs keycard caches:** one Archipelago item per keycard color (Black, Green, Red, Yellow, Violet, Residential),
+  where that keycard can spawn.
+- **What every check sends:** the tracker, the contracts and the Workbench say what each check gives and to whom.
 - **Hideout:** fully built when you link; Workbench crafts are checks (craftsanity, on by default) and every craft is
   instant. The Flea Market is always closed.
 - **222 checks** with the default options: 125 contracts and the Kappa contract (126), the first craft of each
@@ -59,7 +64,7 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 
 ## Status
 
-Early release (v3.0.1). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
+Early release (v3.1.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
 script that makes the same requests as the game client, but it hasn't had a full in-game playthrough yet. Please
 [open an issue](https://github.com/Pegzzzz/Archipelago-Tarkov/issues) with your newest `SPT_Runtime\user\logs\spt` file if
 something goes wrong.

@@ -47,6 +47,8 @@ def random_tarkov(rng):
         "starting_kit_quality": rng.choice(["scrappy", "standard", "geared"]),
         "kit_grace_raids": rng.choice([0, 5, 20]),
         "weapon_unlocks": rng.choice(["bundles", "individual"]),
+        "gear_logic": rng.choice([True, False]),
+        "labs_caches": rng.choice([True, False]),
         "insurance": rng.choice([True, False]),
         "insurance_price": rng.choice([0, 100, 500]),
         "post_raid_healing": rng.choice([True, False]),

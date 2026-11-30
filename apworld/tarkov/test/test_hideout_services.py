@@ -93,3 +93,38 @@ class TestMerchantSmallGame(TarkovTestBase):
         for line in ("meds", "keys"):
             sold = {t for step in merchant["lines"].get(line, []) for t in step} | set(merchant["free"])
             self.assertTrue(set(m[line]) <= sold, line)
+
+
+class TestGearLogic(TarkovTestBase):
+    """Contracts (default): boss kills wait for class 4 armor, a gun with tier 2 ammo for it and meds."""
+
+    def test_boss_needs_gear(self) -> None:
+        maps = [m["item"] for m in load_data()["maps"]]
+        self.collect_by_name(maps)
+        self.assertFalse(self.can_reach_location("Boss - Reshala"), "maps alone are not enough")
+        self.collect_all_but([])
+        self.assertTrue(self.can_reach_location("Boss - Reshala"))
+
+    def test_gear_items_are_progression(self) -> None:
+        names = line_items()
+        for line in ("armor", "meds"):
+            self.assertTrue(self.world.create_item(names[line]).advancement, line)
+        self.assertFalse(self.world.create_item(names["food"]).advancement)
+
+    def test_early_contracts_need_no_gear(self) -> None:
+        state = self.multiworld.state
+        for n in (1, 2, 3):
+            self.assertTrue(self.multiworld.get_location(f"Contract {n}", self.player).can_reach(state))
+
+
+class TestLabsCaches(TarkovTestBase):
+    options = {"gear_logic": False}
+
+    def test_caches_need_the_lab(self) -> None:
+        caches = {c["name"] for c in load_data()["labs_caches"]}
+        self.assertEqual(len(caches), 6)
+        self.assertTrue(caches <= {loc.name for loc in self.multiworld.get_locations(self.player)})
+        self.assertFalse(self.can_reach_location("The Lab - Black Keycard Cache"))
+        self.collect_by_name([m["item"] for m in load_data()["maps"]])
+        self.assertTrue(self.can_reach_location("The Lab - Black Keycard Cache"))
+        self.assertTrue(self.world.fill_slot_data()["labs_caches"])

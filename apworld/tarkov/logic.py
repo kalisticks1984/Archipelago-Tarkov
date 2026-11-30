@@ -41,6 +41,8 @@ class Requirement:
     weapon_parts: bool = False
     # hideout_levels: items. (station area type, how many of its progressive items) pairs.
     stations: FrozenSet[Tuple[int, int]] = frozenset()
+    # Contracts, gear_logic: the gear the Archipelago trader must sell first (0 none, 1-3 better armor, ammo, meds).
+    gear: int = 0
 
     def merge(self, other: "Requirement") -> "Requirement":
         return Requirement(
@@ -49,6 +51,7 @@ class Requirement:
             max(self.level, other.level),
             self.weapon_parts or other.weapon_parts,
             _merge_stations(self.stations, other.stations),
+            max(self.gear, other.gear),
         )
 
 

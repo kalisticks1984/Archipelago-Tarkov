@@ -130,7 +130,10 @@ public sealed partial class ApSession
     // ------------------------------------------------------------------ craftsanity: what each craft sends
     private bool _craftsScouted;
 
-    /// <summary>Once per connection: ask the server what every craft check holds, to name its Archipelago item.</summary>
+    /// <summary>
+    /// Once per connection: ask the server what every check still to do holds (no hints are made), so the tracker,
+    /// the contracts and the craft items can say what each one sends.
+    /// </summary>
     private void ScoutCrafts()
     {
         if (_craftsScouted)
@@ -139,16 +142,32 @@ public sealed partial class ApSession
         }
 
         _craftsScouted = true;
-        var crafts = _data.Crafts.Select(c => c.LocationId).Where(State.SlotLocations.Contains).ToList();
-        if (crafts.Count > 0)
+        var open = State.SlotLocations.Where(id => !State.Checked.Contains(id) && !State.Scouted.ContainsKey(id)).ToList();
+        if (open.Count > 0)
         {
-            _client.Send(ApClient.LocationScoutsPacket(crafts));
+            _client.Send(ApClient.LocationScoutsPacket(open));
         }
         else
         {
             NameCraftItems();
         }
     }
+
+    /// <summary>"Customs Access for Bob" / "Woods Access (yours)" for a scouted check, else null.</summary>
+    public string? Sends(long locationId)
+    {
+        if (!State.Scouted.TryGetValue(locationId, out var held) || held.Length < 2)
+        {
+            return null;
+        }
+
+        var owner = (int)held[1];
+        var item = _names.Item(held[0], owner);
+        return owner == State.SlotId ? $"{item} (yours)" : $"{item} for {_names.Player(owner)}";
+    }
+
+    /// <summary>A tracker line with what the check sends after it.</summary>
+    private string WithSends(string text, long locationId) => Sends(locationId) is { } what ? $"{text} - {what}" : text;
 
     private void OnLocationInfo(System.Text.Json.Nodes.JsonObject packet)
     {
@@ -184,14 +203,24 @@ public sealed partial class ApSession
                 continue;
             }
 
-            var owner = (int)held[1];
-            var item = _names.Item(held[0], owner);
-            var name = owner == State.SlotId ? $"{item} (yours)" : $"{item} for {_names.Player(owner)}";
+            var name = Sends(craft.LocationId)!;
             texts[$"{craft.StandIn} Name"] = name;
             texts[$"{craft.StandIn} ShortName"] = "AP";
             texts[$"{craft.StandIn} Description"] =
                 $"{craft.Name}: the first craft of this recipe sends {name} to the multiworld. Later crafts give the " +
                 "real product. You can throw this item away.";
+        }
+
+        // Contracts: what each sends, at the end of its description in the Tasks screen.
+        if (Contracts.Instance?.For(ProfileId) is { } set)
+        {
+            foreach (var (index, key) in set.Descriptions)
+            {
+                if (_data.ContractLocations.TryGetValue(index, out var location) && Sends(location) is { } what)
+                {
+                    texts[key] = $"{key}\n\nSends to the multiworld: {what}.";
+                }
+            }
         }
 
         if (texts.Count > 0)
@@ -203,4 +232,12 @@ public sealed partial class ApSession
     /// <summary>The Workbench shows a craft check's Archipelago item as the product of a recipe not yet crafted.</summary>
     public string? CraftProductShown(string recipeId) =>
         CraftTarget(recipeId) is { StandIn.Length: 24 } craft ? craft.StandIn : null;
+
+    // ------------------------------------------------------------------ The Lab: keycard caches
+    /// <summary>The Labs keycard caches this slot still has to find (only on The Lab).</summary>
+    public List<LabsCacheDef> LabsCachesToPlace(string? mapKey) =>
+        Active && mapKey == "labs"
+            ? _data.LabsCaches.Where(c => State.SlotLocations.Contains(c.LocationId) && !State.Checked.Contains(c.LocationId)
+                                          && !State.LootFound.Contains(c.Tpl)).ToList()
+            : [];
 }

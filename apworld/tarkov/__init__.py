@@ -69,11 +69,16 @@ def loot_requirement(loot: dict) -> Requirement:
 
 
 def kill_requirement(kill: dict) -> Requirement:
-    return Requirement(level=kill["level"])
+    # gear_logic: hunting ten or more PMCs expects decent armor and ammo.
+    return Requirement(level=kill["level"], gear=1 if kill["target"] == "pmc" and kill["count"] >= 10 else 0)
 
 
 def boss_requirement(boss: dict) -> Requirement:
-    return Requirement(clauses=frozenset({frozenset(boss["maps"])}), level=boss["level"])
+    return Requirement(clauses=frozenset({frozenset(boss["maps"])}), level=boss["level"], gear=2)
+
+
+# The Lab's keycard caches: The Lab (and its keycard), and some gear for the Raiders.
+LABS_CACHE_REQUIREMENT = Requirement(clauses=frozenset({frozenset({"labs"})}), level=20, gear=1)
 
 
 location_table = _build_location_table()
@@ -116,6 +121,7 @@ class TarkovWorld(World):
         "Bosses": {b["name"] for b in load_data()["bosses"]},
         "Loot": {r["name"] for r in load_data()["loot"]},
         "Crafts": {c["name"] for c in load_data()["crafts"]},
+        "Labs Caches": {c["name"] for c in load_data()["labs_caches"]},
         "Contracts": {c["name"] for c in load_data()["contracts"]},
         **{f"Loot - {key.replace('_', ' ').title()}": {r["name"] for r in load_data()["loot"] if r["category"] == key}
            for key in LOOT_CATEGORY_KEYS},
@@ -134,6 +140,8 @@ class TarkovWorld(World):
         self.boss_checks: List[dict] = []
         self.loot_checks: List[dict] = []
         self.craft_checks: List[dict] = []
+        self.labs_caches: List[dict] = []
+        self.gear_items: set = set()  # merchant unlocks that are progression with gear_logic
         self.contracts: List[Contract] = []
         self.shop_seed = 0
         self.goal_quest_count = 0
@@ -188,7 +196,14 @@ class TarkovWorld(World):
                                  if c["area"] == WORKBENCH and not (c["quest"] and (
                                      self.contracts_mode
                                      or (self.shops_randomized and self.requirements.quest(c["quest"]).weapon_parts)))]
+        if self.options.labs_caches:
+            self.labs_caches = list(data["labs_caches"])
         self.shop_seed = self.random.getrandbits(31)
+        if self.contracts_mode and self.options.gear_logic:
+            for i in data["items"]:
+                line = i["params"].get("line", "") if i["kind"] in ("unlock", "stock") else ""
+                if line in ("armor", "meds") or line.startswith(("ammo:", "weapons:", "weapon:")):
+                    self.gear_items.add(i["name"])
         if self.contracts_mode:
             self.contracts = write_contracts(self.random, self.options.contract_count.value, self.start_map)
 
@@ -236,6 +251,7 @@ class TarkovWorld(World):
             parts_ok = not req.weapon_parts or (not self.shops_randomized and WEAPON_PARTS_TRADERS <= traders)
             keycard_ok = frozenset({"labs"}) not in req.clauses  # never true at the start: The Lab is not a start map
             return (req.traders <= traders
+                    and not (req.gear and self.gear_logic)
                     and not any(count > 0 for _, count in req.stations)
                     and all(clause & maps for clause in req.clauses)
                     and maps_needed_for_level(req.level, pacing) <= len(maps)
@@ -248,6 +264,7 @@ class TarkovWorld(World):
         count += sum(1 for b in self.boss_checks if ok(boss_requirement(b)))
         count += sum(1 for r in self.loot_checks if ok(loot_requirement(r)))
         count += sum(1 for c in self.craft_checks if ok(self.craft_requirement(c)))
+        count += sum(1 for c in self.labs_caches if ok(LABS_CACHE_REQUIREMENT))
         count += sum(1 for c in self.contracts if ok(c.requirement))
         return count
 
@@ -268,6 +285,8 @@ class TarkovWorld(World):
         for b in self.boss_checks:
             tarkov.locations.append(TarkovLocation(self.player, b["name"], b["location_id"], tarkov))
         for c in self.craft_checks:
+            tarkov.locations.append(TarkovLocation(self.player, c["name"], c["location_id"], tarkov))
+        for c in self.labs_caches:
             tarkov.locations.append(TarkovLocation(self.player, c["name"], c["location_id"], tarkov))
         for c in self.contracts:
             tarkov.locations.append(TarkovLocation(self.player, c.location_name, c.location_id, tarkov))
@@ -293,7 +312,12 @@ class TarkovWorld(World):
 
     def create_item(self, name: str) -> Item:
         info = item_table[name]
-        return TarkovItem(name, info.classification, info.code, self.player)
+        classification = ItemClassification.progression if name in self.gear_items else info.classification
+        return TarkovItem(name, classification, info.code, self.player)
+
+    @property
+    def gear_logic(self) -> bool:
+        return self.contracts_mode and bool(self.options.gear_logic)
 
     def get_filler_item_name(self) -> str:
         names = list(FILLER_WEIGHTS.keys())
@@ -315,7 +339,7 @@ class TarkovWorld(World):
 
         total_locations = (len(self.quest_checks) + len(self.hideout_checks) + len(self.extract_checks)
                            + len(self.kill_checks) + len(self.boss_checks) + len(self.loot_checks)
-                           + len(self.craft_checks) + len(self.contracts))
+                           + len(self.craft_checks) + len(self.contracts) + len(self.labs_caches))
         # Loot checks that may only hold filler can't take the progression items.
         loot_excluded = len(self.loot_checks) if not self.options.lootsanity_progression else 0
         if len(pool) > total_locations - loot_excluded:
@@ -371,8 +395,12 @@ class TarkovWorld(World):
             return contracts
 
 
+        gear = self._gear_rule(req.gear) if req.gear and self.gear_logic else None
+
         def rule(state: CollectionState) -> bool:
             if trader_items and not state.has_all(trader_items, player):
+                return False
+            if gear is not None and not gear(state):
                 return False
             if needs_parts and (shops_random or not state.has_all(parts_traders, player)):
                 return False
@@ -385,6 +413,74 @@ class TarkovWorld(World):
                 return False
             return True
 
+        return rule
+
+    def _gear_rule(self, level: int) -> Callable[[CollectionState], bool]:
+        """What the Archipelago trader must sell for a check of this gear level, from this seed's merchant plan:
+        armor of class level + 2, a gun with ammo of penetration tier >= level for it, and 2 x level meds."""
+        cache = self.__dict__.setdefault("_gear_rules", {})
+        if level in cache:
+            return cache[level]
+        player = self.player
+        plan = self.merchant
+        m = load_data()["merchant"]
+        names = line_items()
+        free = set(plan.free) if plan else set()
+
+        def steps_until(line: str, wanted) -> Optional[int]:
+            """How many copies of a line's item unlock the first template matching `wanted` (0: for sale already)."""
+            for n, step in enumerate(plan.lines.get(line, [])):
+                if any(wanted(t) for t in step):
+                    return n + 1
+            return 0 if any(wanted(t) for t in free) else None
+
+        needs = []  # (item name, count): all of these
+        armor_class = {a["tpl"]: a["class"] for a in m["armor"]}
+        n = steps_until("armor", lambda t: armor_class.get(t, 0) >= level + 2)
+        if n:
+            needs.append((names["armor"], n))
+        meds = m["meds"][:2 * level]
+        n = max((steps_until("meds", lambda t, med=med: t == med) or 0) for med in meds) if meds else 0
+        if n:
+            needs.append((names["meds"], n))
+
+        # A caliber works when a gun of it is for sale and so is a round of the tier.
+        tier_of = m["round_tiers"]
+        guns = {g["tpl"]: g for g in m["guns"]}
+        options = []  # per caliber: (gun needs, ammo need)
+        for cal, info in m["calibers"].items():
+            if tier_of.get(info["base"], 0) >= level:
+                ammo = 0
+            else:
+                ammo = steps_until(f"ammo:{cal}", lambda t: tier_of.get(t, 0) >= level)
+                if ammo is None:
+                    continue
+            if plan.starter in guns and cal in guns[plan.starter]["calibers"]:
+                gun_needs = [None]
+            else:
+                gun_needs = []
+                for line in plan.lines:
+                    if line.startswith("weapon"):
+                        k = steps_until(line, lambda t: t in guns and cal in guns[t]["calibers"])
+                        if k is not None:
+                            gun_needs.append((names[line], k))
+                if not gun_needs:
+                    continue
+            options.append((gun_needs, (names[f"ammo:{cal}"], ammo) if ammo else None))
+
+        def rule(state: CollectionState) -> bool:
+            for item, count in needs:
+                if not state.has(item, player, count):
+                    return False
+            for gun_needs, ammo in options:
+                if ammo is not None and not state.has(ammo[0], player, ammo[1]):
+                    continue
+                for g in gun_needs:
+                    if g is None or state.has(g[0], player, g[1]):
+                        return True
+            return False
+
+        cache[level] = rule
         return rule
 
     def set_rules(self) -> None:
@@ -401,6 +497,8 @@ class TarkovWorld(World):
             self.get_location(k["name"]).access_rule = self._rule(kill_requirement(k))
         for c in self.craft_checks:
             self.get_location(c["name"]).access_rule = self._rule(self.craft_requirement(c))
+        for c in self.labs_caches:
+            self.get_location(c["name"]).access_rule = self._rule(LABS_CACHE_REQUIREMENT)
         loot_rules: Dict[Requirement, Callable[[CollectionState], bool]] = {}
         for r in self.loot_checks:
             req = loot_requirement(r)
@@ -460,6 +558,8 @@ class TarkovWorld(World):
             "hideout_levels": "maxed",
             "weapon_unlocks": self.options.weapon_unlocks.current_key,
             "merchant": self.merchant.slot_data() if self.merchant else None,
+            "gear_logic": self.gear_logic,
+            "labs_caches": bool(self.labs_caches),
             "kit_grace_raids": self.options.kit_grace_raids.value,
             "insurance": bool(self.options.insurance.value),
             "insurance_price": self.options.insurance_price.value,

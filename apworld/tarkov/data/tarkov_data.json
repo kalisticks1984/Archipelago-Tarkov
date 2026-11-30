@@ -4,7 +4,7 @@
   "eft_build": "0.16.9.5.40743",
   "item_base": 76310000,
   "location_base": 76400000,
-  "data_hash": "bf59f277704e7610a1978dc8577f76f58f61f421"
+  "data_hash": "f6a017ec1eb5c5e48a2abd036591ab0d3c45a6bc"
  },
  "maps": [
   {
@@ -85164,6 +85164,188 @@
    "index": 200,
    "name": "Contract 200",
    "location_id": 76700200
+  }
+ ],
+ "labs_caches": [
+  {
+   "key": "black",
+   "name": "The Lab - Black Keycard Cache",
+   "keycard": "5c1d0f4986f7744bb01837fa",
+   "tpl": "labs_cache:black",
+   "stand_in": "a9a9a91ab26c2005bfd29d4c",
+   "spots": [
+    [
+     -139.591,
+     5.018,
+     -368.582
+    ]
+   ],
+   "location_id": 76800000
+  },
+  {
+   "key": "green",
+   "name": "The Lab - Green Keycard Cache",
+   "keycard": "5c1d0dc586f7744baf2e7b79",
+   "tpl": "labs_cache:green",
+   "stand_in": "a9a9a91ab352c223033c100f",
+   "spots": [
+    [
+     -266.657,
+     4.99,
+     -324.324
+    ],
+    [
+     -178.263,
+     4.982,
+     -343.265
+    ],
+    [
+     -134.165,
+     0.902,
+     -409.97
+    ]
+   ],
+   "location_id": 76800001
+  },
+  {
+   "key": "red",
+   "name": "The Lab - Red Keycard Cache",
+   "keycard": "5c1d0efb86f7744baf2e7b7b",
+   "tpl": "labs_cache:red",
+   "stand_in": "a9a9a91abf97bb4bac5cff1f",
+   "spots": [
+    [
+     -234.458,
+     4.713,
+     -304.546
+    ],
+    [
+     -220.593,
+     5.014,
+     -378.778
+    ],
+    [
+     -133.121,
+     0.868,
+     -398.898
+    ]
+   ],
+   "location_id": 76800002
+  },
+  {
+   "key": "yellow",
+   "name": "The Lab - Yellow Keycard Cache",
+   "keycard": "5c1d0d6d86f7744bb2683e1f",
+   "tpl": "labs_cache:yellow",
+   "stand_in": "a9a9a91abb72b75a87878204",
+   "spots": [
+    [
+     -231.328,
+     5.269,
+     -312.287
+    ],
+    [
+     -181.633,
+     1.092,
+     -356.658
+    ],
+    [
+     -172.99,
+     5.138,
+     -343.799
+    ]
+   ],
+   "location_id": 76800003
+  },
+  {
+   "key": "violet",
+   "name": "The Lab - Violet Keycard Cache",
+   "keycard": "5c1e495a86f7743109743dfb",
+   "tpl": "labs_cache:violet",
+   "stand_in": "a9a9a91ab3a292fbe3abb63a",
+   "spots": [
+    [
+     -267.43,
+     4.604,
+     -369.292
+    ],
+    [
+     -167.761,
+     0.996,
+     -382.292
+    ],
+    [
+     -126.522,
+     0.957,
+     -380.107
+    ]
+   ],
+   "location_id": 76800004
+  },
+  {
+   "key": "residential",
+   "name": "The Lab - Residential Keycard Cache",
+   "keycard": "6711039f9e648049e50b3307",
+   "tpl": "labs_cache:residential",
+   "stand_in": "a9a9a91ab67a30431a941395",
+   "spots": [
+    [
+     -118.958,
+     0.898,
+     -426.173
+    ],
+    [
+     -118.624,
+     0.629,
+     -436.578
+    ],
+    [
+     -114.581,
+     0.051,
+     -437.583
+    ],
+    [
+     -109.693,
+     0.942,
+     -443.771
+    ],
+    [
+     -108.106,
+     0.925,
+     -438.46
+    ],
+    [
+     -101.807,
+     0.727,
+     -429.586
+    ],
+    [
+     -99.384,
+     1.144,
+     -429.732
+    ],
+    [
+     -94.071,
+     0.961,
+     -432.918
+    ],
+    [
+     -90.87,
+     1.276,
+     -425.975
+    ],
+    [
+     -84.537,
+     0.952,
+     -429.435
+    ],
+    [
+     -82.883,
+     0.803,
+     -443.637
+    ]
+   ],
+   "location_id": 76800005
   }
  ],
  "items": [

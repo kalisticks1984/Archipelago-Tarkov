@@ -339,6 +339,11 @@ public class RaidStartPatch : AbstractPatch
                     swappedLoot = LootStandIns.SwapLoot(loot, session.LootTarget, session.LootPlacedThisRaid, session.LootRandom,
                         session.RecordLootPlacement, manager.ItemName);
                 }
+
+                if (result?.LocationLoot?.Loot is { } labsLoot && session.LabsCachesToPlace(mapKey) is { Count: > 0 } caches)
+                {
+                    swappedLoot = LootStandIns.AddLabsCaches(swappedLoot ?? labsLoot.ToList(), caches, session.LootRandom);
+                }
             }
 
             var locked = manager.LockedMaps(sessionId.ToString());
