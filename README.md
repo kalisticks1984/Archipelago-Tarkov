@@ -20,8 +20,9 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
   jobs that pay XP, roubles and trader standing. The line ends with the Kappa contract, which rewards the Kappa
   container and is the goal. 125 contracts by default (vanilla Kappa takes 254 quests), 40 to 200 if you like.
 - **One trader:** with contracts, every other trader is locked. The Archipelago trader starts with a pistol, an AI-2,
-  a bandage and a splint; guns (in class bundles or one by one) and Progressive stock for ammo per caliber, meds,
-  armor, helmets, backpacks, food, attachments, keys, stims and headsets are items.
+  a bandage and a splint; guns (a few per weapon class and price tier, in class bundles or one by one) and
+  Progressive stock for ammo per caliber, meds, armor, helmets, backpacks, food, attachments, keys, stims and
+  headsets are items. It also sells 10 Archipelago checks for 1,000,000 roubles each.
 - **Gear logic (contracts):** boss kills, PMC hunts and late contracts wait until the Archipelago trader sells the
   armor, ammo and meds for them, so gun, ammo, armor and med unlocks are progression.
 - **Labs keycard caches:** one Archipelago item per keycard color (Black, Green, Red, Yellow, Violet, Residential),
@@ -65,7 +66,7 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 
 ## Status
 
-Early release (v3.2.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
+Early release (v3.3.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
 script that makes the same requests as the game client, but it hasn't had a full in-game playthrough yet. Please
 [open an issue](https://github.com/Pegzzzz/Archipelago-Tarkov/issues) with your newest `SPT_Runtime\user\logs\spt` file if
 something goes wrong.

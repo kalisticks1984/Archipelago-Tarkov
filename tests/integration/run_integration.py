@@ -1357,6 +1357,46 @@ def scenario(c: SptClient, server: MultiServer, watcher: Watcher, buddy: Watcher
         assert after > before, f"selling paid nothing ({before} -> {after})"
     _()
 
+    @step("contracts: the Archipelago trader sells 10 checks at 1,000,000 roubles; buying one sends it, nothing kept")
+    def _():
+        offers = {o["stand_in"]: o for o in DATA["merchant_offers"]}
+        shop = merchant()
+        for_sale = [r for r in shop["items"] if r.get("parentId") == "hideout" and r["_tpl"] in offers]
+        # Offers whose check is already done (collected when another slot reached its goal) are not sold.
+        st = json.load(open(os.path.join(MOD_DIR, "profiles", f"{k.session}.json"), encoding="utf-8"))
+        slot_offers = {o["location_id"] for o in st["slotData"]["merchant_offers"]}
+        assert len(slot_offers) == 10, slot_offers
+        open_offers = slot_offers - set(st.get("checked", []))
+        assert {offers[r["_tpl"]]["location_id"] for r in for_sale} == open_offers, (len(for_sale), len(open_offers))
+        assert open_offers, "no offer left to buy"
+        for r in for_sale:
+            assert shop["barter_scheme"][r["_id"]] == [[{"_tpl": ROUBLES, "count": 1_000_000}]] or                 shop["barter_scheme"][r["_id"]][0][0]["count"] == 1_000_000, shop["barter_scheme"][r["_id"]]
+        assert k.locale("en").get(f"{for_sale[0]['_tpl']} Name", "").startswith("Archipelago Item"), "named"
+        # A million roubles in one stack.
+        sh(f"{BIN}/spt-stop.sh")
+        path = os.path.join(SPT, "user", "profiles", f"{k.session}.json")
+        prof = json.load(open(path, encoding="utf-8"))
+        stacks = [i for i in prof["characters"]["pmc"]["Inventory"]["items"] if i["_tpl"] == ROUBLES]
+        stacks[0].setdefault("upd", {})["StackObjectsCount"] = 1_200_000
+        json.dump(prof, open(path, "w", encoding="utf-8"))
+        spt_restart(os.path.join(WORK, "spt-offer.log"))
+        offer = next(r for r in merchant()["items"] if r.get("parentId") == "hideout" and r["_tpl"] in offers)
+        cash = lambda: sum((i.get("upd") or {}).get("StackObjectsCount", 1) for i in k.pmc()["Inventory"]["items"]
+                           if i["_tpl"] == ROUBLES)
+        before = cash()
+        result = k.item_event([{"Action": "TradingConfirm", "type": "buy_from_trader", "tid": ARCH,
+                                "item_id": offer["_id"], "count": 1, "scheme_id": 0,
+                                "scheme_items": [{"id": stacks[0]["_id"], "count": 1_000_000}]}])
+        assert not result.get("warnings"), result.get("warnings")
+        new = result["profileChanges"][k.session]["items"].get("new") or []
+        assert not any(i["_tpl"] in offers for i in new), "the offer's item must not reach the stash"
+        assert not any(i["_tpl"] in offers for i in k.pmc()["Inventory"]["items"])
+        contractor.wait_checked(offers[offer["_tpl"]]["location_id"], timeout=90)
+        assert before - cash() == 1_000_000, (before, cash())
+        wait(lambda: offer["_tpl"] not in on_sale() or None, timeout=20, what="the bought offer leaves the shop")
+        assert len([t for t in on_sale() if t in offers]) == len(open_offers) - 1
+    _()
+
     @step("contracts: objective text is in the client locale")
     def _():
         quests = contract_quests()

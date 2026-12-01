@@ -25,6 +25,7 @@ public sealed class TarkovData
     [JsonPropertyName("contracts")] public List<ContractDef> Contracts { get; set; } = [];
     [JsonPropertyName("merchant")] public MerchantCatalog Merchant { get; set; } = new();
     [JsonPropertyName("labs_caches")] public List<LabsCacheDef> LabsCaches { get; set; } = [];
+    [JsonPropertyName("merchant_offers")] public List<MerchantOfferDef> MerchantOffers { get; set; } = [];
 
     /// <summary>Archipelago contracts: contract index (0 = Kappa) -> its check.</summary>
     [JsonIgnore] public Dictionary<int, long> ContractLocations { get; private set; } = new();
@@ -131,6 +132,11 @@ public sealed class TarkovData
             LootByStandIn[c.StandIn] = c.Loot;
             LootLocationIds.Add(c.LocationId);
             LocationNames[c.LocationId] = c.Name;
+        }
+
+        foreach (var o in MerchantOffers)
+        {
+            LocationNames[o.LocationId] = o.Name;
         }
 
         foreach (var c in Crafts)
@@ -315,6 +321,16 @@ public sealed class LabsCacheDef
     [JsonPropertyName("spots")] public List<double[]> Spots { get; set; } = [];
     [JsonPropertyName("location_id")] public long LocationId { get; set; }
     [JsonIgnore] public LootDef Loot { get; set; } = new();
+}
+
+/// <summary>Contracts: an Archipelago trader offer that is a check (bought for a million roubles).</summary>
+public sealed class MerchantOfferDef
+{
+    [JsonPropertyName("index")] public int Index { get; set; }
+    [JsonPropertyName("name")] public string Name { get; set; } = "";
+    /// <summary>The Archipelago Item the offer sells (taken away again when bought).</summary>
+    [JsonPropertyName("stand_in")] public string StandIn { get; set; } = "";
+    [JsonPropertyName("location_id")] public long LocationId { get; set; }
 }
 
 /// <summary>Contracts: what the Archipelago merchant can sell (tools/merchant_catalog.py).</summary>

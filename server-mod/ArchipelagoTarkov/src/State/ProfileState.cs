@@ -58,6 +58,8 @@ public sealed class ProfileState
     [JsonPropertyName("lootFound")] public HashSet<string> LootFound { get; set; } = new();
     /// <summary>Craftsanity: hideout recipes finished (and collected) at least once.</summary>
     [JsonPropertyName("craftsDone")] public HashSet<string> CraftsDone { get; set; } = new();
+    /// <summary>Contracts: Archipelago trader offers (by index) bought for their check.</summary>
+    [JsonPropertyName("merchantOffersBought")] public HashSet<int> MerchantOffersBought { get; set; } = new();
     [JsonPropertyName("goalSent")] public bool GoalSent { get; set; }
     /// <summary>hideout_levels: items. Hideout area type -> the highest level built (its check sent), active or not.</summary>
     [JsonPropertyName("hideoutBuilt")] public Dictionary<int, int> HideoutBuilt { get; set; } = new();
@@ -167,6 +169,7 @@ public sealed class ProfileState
         RaidVictimsCounted.Clear();
         LootFound.Clear();
         CraftsDone.Clear();
+        MerchantOffersBought.Clear();
         HideoutBuilt.Clear();
         Scouted.Clear();
         SuppliedUpgrades.Clear();

@@ -58,6 +58,10 @@ def _build_location_table() -> Dict[str, int]:
         table[c["name"]] = c["location_id"]
     for c in data["contracts"]:
         table[c["name"]] = c["location_id"]
+    for c in data["labs_caches"]:
+        table[c["name"]] = c["location_id"]
+    for o in data["merchant_offers"]:
+        table[o["name"]] = o["location_id"]
     return table
 
 
@@ -66,6 +70,11 @@ def loot_requirement(loot: dict) -> Requirement:
     if not loot["maps"]:
         return Requirement()
     return Requirement(clauses=frozenset({frozenset(loot["maps"])}))
+
+
+def merchant_offer_requirement(offer: dict) -> Requirement:
+    """A million roubles per offer: each next offer expects a higher player level (12, 14, 16...)."""
+    return Requirement(level=10 + 2 * offer["index"])
 
 
 def kill_requirement(kill: dict) -> Requirement:
@@ -123,6 +132,7 @@ class TarkovWorld(World):
         "Crafts": {c["name"] for c in load_data()["crafts"]},
         "Labs Caches": {c["name"] for c in load_data()["labs_caches"]},
         "Contracts": {c["name"] for c in load_data()["contracts"]},
+        "Merchant Offers": {o["name"] for o in load_data()["merchant_offers"]},
         **{f"Loot - {key.replace('_', ' ').title()}": {r["name"] for r in load_data()["loot"] if r["category"] == key}
            for key in LOOT_CATEGORY_KEYS},
     }
@@ -141,6 +151,7 @@ class TarkovWorld(World):
         self.loot_checks: List[dict] = []
         self.craft_checks: List[dict] = []
         self.labs_caches: List[dict] = []
+        self.merchant_offers: List[dict] = []  # contracts: Archipelago trader offers bought for roubles
         self.gear_items: set = set()  # merchant unlocks that are progression with gear_logic
         self.contracts: List[Contract] = []
         self.shop_seed = 0
@@ -206,6 +217,7 @@ class TarkovWorld(World):
                     self.gear_items.add(i["name"])
         if self.contracts_mode:
             self.contracts = write_contracts(self.random, self.options.contract_count.value, self.start_map)
+            self.merchant_offers = list(data["merchant_offers"][:self.options.merchant_offers.value])
 
         if self.options.goal == Goal.option_quest_count and not self.contracts_mode:
             if not self.quest_checks:
@@ -266,6 +278,7 @@ class TarkovWorld(World):
         count += sum(1 for c in self.craft_checks if ok(self.craft_requirement(c)))
         count += sum(1 for c in self.labs_caches if ok(LABS_CACHE_REQUIREMENT))
         count += sum(1 for c in self.contracts if ok(c.requirement))
+        count += sum(1 for o in self.merchant_offers if ok(merchant_offer_requirement(o)))
         return count
 
     def create_regions(self) -> None:
@@ -290,6 +303,8 @@ class TarkovWorld(World):
             tarkov.locations.append(TarkovLocation(self.player, c["name"], c["location_id"], tarkov))
         for c in self.contracts:
             tarkov.locations.append(TarkovLocation(self.player, c.location_name, c.location_id, tarkov))
+        for o in self.merchant_offers:
+            tarkov.locations.append(TarkovLocation(self.player, o["name"], o["location_id"], tarkov))
         loot_excluded = not self.options.lootsanity_progression
         for r in self.loot_checks:
             location = TarkovLocation(self.player, r["name"], r["location_id"], tarkov)
@@ -339,7 +354,8 @@ class TarkovWorld(World):
 
         total_locations = (len(self.quest_checks) + len(self.hideout_checks) + len(self.extract_checks)
                            + len(self.kill_checks) + len(self.boss_checks) + len(self.loot_checks)
-                           + len(self.craft_checks) + len(self.contracts) + len(self.labs_caches))
+                           + len(self.craft_checks) + len(self.contracts) + len(self.labs_caches)
+                           + len(self.merchant_offers))
         # Loot checks that may only hold filler can't take the progression items.
         loot_excluded = len(self.loot_checks) if not self.options.lootsanity_progression else 0
         if len(pool) > total_locations - loot_excluded:
@@ -349,7 +365,7 @@ class TarkovWorld(World):
             # The Archipelago merchant's unlocks: they need checks that can hold useful items.
             room = total_locations - loot_excluded - len(pool)
             self.merchant = plan_merchant(self.random, self.options.weapon_unlocks == WeaponUnlocks.option_individual,
-                                          room, self.player_name)
+                                          room, self.player_name, self.options.weapons_per_tier.value)
             names = line_items()
             for key, steps in self.merchant.lines.items():
                 pool += [self.create_item(names[key]) for _ in steps]
@@ -510,6 +526,8 @@ class TarkovWorld(World):
 
         for c in self.contracts:
             self.get_location(c.location_name).access_rule = self._rule(c.requirement)
+        for o in self.merchant_offers:
+            self.get_location(o["name"]).access_rule = self._rule(merchant_offer_requirement(o))
 
         victory = self.get_location("Escape from Tarkov")
         goal = self.options.goal.value
@@ -557,6 +575,8 @@ class TarkovWorld(World):
             "starting_kit_quality": self.options.starting_kit_quality.current_key,
             "hideout_levels": "maxed",
             "weapon_unlocks": self.options.weapon_unlocks.current_key,
+            "weapons_per_tier": self.options.weapons_per_tier.value,
+            "merchant_offers": [{"index": o["index"], "location_id": o["location_id"]} for o in self.merchant_offers],
             "merchant": self.merchant.slot_data() if self.merchant else None,
             "gear_logic": self.gear_logic,
             "labs_caches": bool(self.labs_caches),

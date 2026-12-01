@@ -20,6 +20,8 @@ public sealed class MerchantPlan
     public string Starter { get; init; } = "";
     public Dictionary<string, List<List<string>>> Lines { get; init; } = new();
     public List<string> Free { get; init; } = [];
+    /// <summary>Per attachment step: gun -> the optic, mount and grip that step adds for it. Empty in older seeds.</summary>
+    public List<Dictionary<string, List<string>>> AttachmentSets { get; init; } = [];
 
     public static MerchantPlan? FromSlotData(JsonElement? slotData)
     {
@@ -39,6 +41,17 @@ public sealed class MerchantPlan
             }
         }
 
+        if (m.TryGetProperty("attachment_sets", out var sets) && sets.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var step in sets.EnumerateArray())
+            {
+                plan.AttachmentSets.Add(step.ValueKind == JsonValueKind.Object
+                    ? step.EnumerateObject().ToDictionary(g => g.Name,
+                        g => g.Value.EnumerateArray().Select(t => t.GetString() ?? "").ToList())
+                    : new Dictionary<string, List<string>>());
+            }
+        }
+
         if (m.TryGetProperty("free", out var free) && free.ValueKind == JsonValueKind.Array)
         {
             plan.Free.AddRange(free.EnumerateArray().Select(t => t.GetString() ?? ""));
@@ -50,8 +63,9 @@ public sealed class MerchantPlan
 
 /// <summary>Who is asking for the Archipelago trader's stock, and what they have unlocked.</summary>
 /// <param name="Received">Unlock line key -> how many of its items have arrived.</param>
+/// <param name="Offers">The offers still sold as checks (a million roubles each).</param>
 public sealed record MerchantRequest(PmcData Pmc, MerchantPlan Plan, IReadOnlyDictionary<string, int> Received,
-    bool LabUnlocked);
+    bool LabUnlocked, IReadOnlyList<MerchantOfferDef> Offers);
 
 /// <summary>
 /// With Archipelago contracts the Archipelago trader is the only trader. It starts with a pistol (magazines and its
@@ -71,6 +85,8 @@ public class MerchantStock(TradersTable traders, ItemHelper itemHelper, Handbook
 
     private const string Hideout = "hideout";
     private const double PriceMarkup = 1.25;
+    /// <summary>What each check offer costs, in roubles.</summary>
+    public const int OfferPrice = 1_000_000;
     private static readonly MongoId Roubles = new("5449016a4bdc2d6f028b456f");
     private static readonly MongoId AmmoBase = new("5485a8684bdc2da71d8b4567");
 
@@ -157,13 +173,19 @@ public class MerchantStock(TradersTable traders, ItemHelper itemHelper, Handbook
 
         // The Progressive lines.
         var fits = Fits(guns);
+        // Attachments: each step's optic, mount and grip for every gun on sale (older seeds: whatever fits one).
+        var perGun = plan.AttachmentSets.Count > 0
+            ? plan.AttachmentSets.Take(request.Received.GetValueOrDefault("attachments"))
+                .SelectMany(step => guns.Distinct().SelectMany(g => step.TryGetValue(g, out var set) ? set : []))
+                .ToHashSet()
+            : null;
         foreach (var line in plan.Lines.Keys.Where(k => !k.StartsWith("weapon")))
         {
             foreach (var tpl in Unlocked(line).Where(t => t.Length == 24).Select(t => new MongoId(t)))
             {
-                if (line == "attachments" && !fits.Contains(tpl))
+                if (line == "attachments" && (perGun is not null ? !perGun.Contains(tpl.ToString()) : !fits.Contains(tpl)))
                 {
-                    continue; // only what fits a gun on sale
+                    continue; // only what goes with a gun on sale
                 }
 
                 AddAny(result, tpl, LimitFor(line), sold);
@@ -178,6 +200,27 @@ public class MerchantStock(TradersTable traders, ItemHelper itemHelper, Handbook
         if (request.LabUnlocked && catalog.LabKeycard.Length == 24)
         {
             AddSingle(result, new MongoId(catalog.LabKeycard), 2, sold);
+        }
+
+        // The offers that are checks: one Archipelago Item each, taken away again when bought (TradeBuyPatch).
+        foreach (var offer in request.Offers.Where(o => o.StandIn.Length == 24 && LootStandIns.MerchantOffersReady))
+        {
+            var tpl = new MongoId(offer.StandIn);
+            if (!sold.Add(tpl) || !itemHelper.GetItem(tpl).Key)
+            {
+                continue;
+            }
+
+            var id = DerivedId($"offer:{offer.Index}");
+            result.Items.Add(new Item
+            {
+                Id = id,
+                Template = tpl,
+                ParentId = Hideout,
+                SlotId = Hideout,
+                Upd = new Upd { StackObjectsCount = 1, BuyRestrictionMax = 1, BuyRestrictionCurrent = 0 },
+            });
+            result.BarterScheme[id] = [[new BarterScheme { Template = Roubles, Count = OfferPrice }]];
         }
 
         foreach (var root in result.Items.Where(i => i.ParentId == Hideout))

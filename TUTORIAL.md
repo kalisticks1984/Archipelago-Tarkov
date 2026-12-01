@@ -3,7 +3,7 @@
 This guide takes you from a working SPT install to playing Tarkov in an Archipelago multiworld.
 Setting up the mod takes about 10 minutes.
 
-> **Status: early release (v3.2.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
+> **Status: early release (v3.3.0, for SPT 4.1.6).** Everything is tested against a real SPT 4.1.6 server and a real Archipelago
 > server, with a script standing in for the game client. It hasn't had a full in-game playthrough yet, so expect rough
 > edges. Please report problems (see [Reporting problems](#reporting-problems)).
 
@@ -128,7 +128,9 @@ Open `Escape.from.Tarkov.yaml` in a text editor (Notepad works).
 | `craftsanity` | `true` | The first craft of each Workbench recipe (65 with contracts, 84 with vanilla quests) is a check. See [Craftsanity](#craftsanity) |
 | `gear_logic` | `true` | Contracts: the logic waits until the Archipelago trader sells the gear a check needs (see [Gear logic](#gear-logic)). The gun, ammo, armor and medication unlocks become progression items |
 | `labs_caches` | `true` | One Archipelago item per Labs keycard color (Black, Green, Red, Yellow, Violet, Residential), at a spot where that keycard can spawn; extract with it for the check |
-| `weapon_unlocks` | `bundles` | Contracts: how the Archipelago trader's guns unlock: `bundles` (one item per weapon class, each copy adds the next few guns) or `individual` (one item per gun, about 145: needs a game with many checks) |
+| `weapon_unlocks` | `bundles` | Contracts: how the Archipelago trader's guns unlock: `bundles` (one item per weapon class, each copy adds the next price tier) or `individual` (one item per gun) |
+| `weapons_per_tier` | `1` | Contracts: each weapon class is split by price into three tiers (cheap, mid, expensive); this many random guns of each tier are sold (1-10). Only their calibers get ammo items. 1 is about 24 guns |
+| `merchant_offers` | `10` | Contracts: how many offers the Archipelago trader sells as checks, for 1,000,000 roubles each (0-20). Each next offer is expected a bit later in the game |
 | `shop_randomizer` | `vanilla` | Randomize the seven main traders' stock: `vanilla`, `same_category` (ammo stays ammo, meds stay meds) or `anything`. Not checks. See [Randomized shops](#randomized-shops) |
 | `shop_reshuffle` | `per_seed` | When randomized shops change: `per_seed` (fixed for the whole game) or `every_restock` |
 | `shop_stock` | `40` | With randomized shops: the percentage of each trader's offers in stock (10-100) |
@@ -243,19 +245,27 @@ contracts' objective text appear then.
   the BTR driver) stays locked, and there are no trader items. The Archipelago trader starts with a random pistol
   (with magazines and its basic ammo), an AI-2 medkit, a bandage and a splint. Everything else it sells is
   unlocked by items:
-  - **Guns** (`weapon_unlocks`): *Pistol Unlock*, *Assault Rifle Unlock*... add the next few guns of that class
-    (or, with `individual`, *AK-74U Unlock* and so on, one per gun). Each gun comes with a magazine and its basic
-    ammo. Every gun is for sale by the end.
-  - **Progressive *caliber* Ammo** (*Progressive 5.45x39 Ammo*...): the next penetration tier of that caliber.
+  - **Guns** (`weapon_unlocks`, `weapons_per_tier`): each weapon class is split by price into a cheap, a mid and an
+    expensive tier, and `weapons_per_tier` random guns of each tier (1 by default) are picked for your seed.
+    *Pistol Unlock*, *Assault Rifle Unlock*... add the next tier of that class (or, with `individual`,
+    *AK-74U Unlock* and so on, one per picked gun). Each gun comes with a magazine and its basic ammo.
+  - **Progressive *caliber* Ammo** (*Progressive 5.45x39 Ammo*...): the next penetration tier of that caliber. Only
+    the calibers of guns the trader can sell have one.
   - **Progressive Medication Stock**: CMS first, then Surv12, then every other med from cheapest to dearest.
   - **Progressive Armor Stock** and **Progressive Helmet Stock**: two random pieces per armor class, class by class.
   - **Progressive Backpack Stock**: backpacks and rigs, smallest first.
-  - **Progressive Food Stock**: food and drink, from the least to the most energy and hydration restored.
-  - **Progressive Attachment Stock**: optics, magazines, grips and mounts, cheapest first; only those that fit a
-    gun on sale show.
+  - **Progressive Food Stock**: food and drink, from the least to the most energy and hydration restored. Every
+    copy adds both something to eat and something to drink.
+  - **Progressive Attachment Stock**: every copy adds, for each gun on sale, one optic, one mount and one grip that
+    fit it (a foregrip where the gun can take one), cheaper parts first. From the second copy on there is a magnified
+    scope with a mount that holds it, for every gun that can take one. Guns that can't mount something just skip it.
   - **Progressive Key Stock**: the marked keys and the TerraGroup Labs keys and keycards.
   - **Progressive Stim Stock**: SJ6, M.U.L.E., Zagustin, eTG-c.
   - **Progressive Headset Stock**: headsets, cheapest first.
+
+  - **Archipelago offers** (`merchant_offers`, 10 by default): Archipelago Items for 1,000,000 roubles each. Buying
+    one sends its check (it can hold anything, for anyone in the multiworld); nothing lands in your stash, and the
+    offer is gone.
 
   The Lab's access keycard is for sale once you have The Lab. When a game has fewer checks than unlock steps, each
   copy unlocks more at once, so everything still opens up by the end. Prices are the handbook price plus 25%, with
@@ -437,7 +447,7 @@ Your Archipelago progress lives in `SPT_Runtime\user\mods\ArchipelagoTarkov\prof
 
 **The SPT console doesn't show "Archipelago for Tarkov loaded"**
 Check that `ArchipelagoTarkov.dll` is at `SPT_Runtime\user\mods\ArchipelagoTarkov\ArchipelagoTarkov.dll`. The console
-lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.2.0 ... loaded`); on SPT older than 4.1.6, or 4.2
+lists every mod it loads (`Mod: Archipelago for Tarkov version: 3.3.0 ... loaded`); on SPT older than 4.1.6, or 4.2
 and newer, it shows an error about the mod's SPT version instead (for SPT 4.0.13, use release 1.1.1). Look for red
 lines mentioning Archipelago.
 

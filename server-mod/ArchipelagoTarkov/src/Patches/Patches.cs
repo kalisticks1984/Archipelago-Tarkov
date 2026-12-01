@@ -12,6 +12,8 @@ using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Eft.Hideout;
 using SPTarkov.Server.Core.Models.Eft.ItemEvent;
 using SPTarkov.Server.Core.Models.Eft.Match;
+using SPTarkov.Server.Core.Models.Eft.Trade;
+using SPTarkov.Server.Core.Helpers.Commerce;
 using SPTarkov.Server.Core.Helpers.Quest;
 using SPTarkov.Server.Core.Models.Enums;
 using SPTarkov.Server.Core.Routers;
@@ -89,6 +91,7 @@ public static class PatchInstaller
             new BotGeneratePatch(),
             new TraderAssortPatch(),
             new TakeProductionPatch(),
+            new TradeBuyPatch(),
             new ClientQuestsPatch(),
             new TraderLevelPatch(),
             new QuestAssortPatch(),
@@ -468,7 +471,8 @@ public class TraderAssortPatch : AbstractPatch
                     if (Contracts.Instance?.For(__0.ToString()) is not null && session.MerchantPlan is { } plan
                         && manager.Game.Pmc(__0.ToString()) is { } pmc)
                     {
-                        request = new MerchantRequest(pmc, plan, session.MerchantReceived(), session.IsMapUnlocked("labs"));
+                        request = new MerchantRequest(pmc, plan, session.MerchantReceived(), session.IsMapUnlocked("labs"),
+                            session.MerchantOffersForSale());
                     }
                 }
 
@@ -615,6 +619,81 @@ public class TakeProductionPatch : AbstractPatch
         catch (Exception ex)
         {
             SessionManager.Instance?.LogError($"take production: {ex}");
+        }
+    }
+}
+
+/// <summary>
+/// Buying from the Archipelago trader: an offer that is a check sells an Archipelago Item. It is taken out of the stash
+/// again straight away and the check is recorded (the multiworld gets whatever the check holds).
+/// </summary>
+public class TradeBuyPatch : AbstractPatch
+{
+    public sealed record BuyState(ApSession Session, HashSet<string> ItemsBefore);
+
+    protected override MethodBase? GetTargetMethod() =>
+        PatchInstaller.Target(typeof(TradeHelper), nameof(TradeHelper.BuyItem));
+
+    [PatchPrefix]
+    public static void Prefix(PmcData __0, ProcessBuyTradeRequestData __1, MongoId __2, ref BuyState? __state)
+    {
+        try
+        {
+            if (__1?.TransactionId.ToString() != Contracts.TraderId || __0?.Inventory?.Items is null
+                || SessionManager.Instance?.Get(__2.ToString()) is not { } session)
+            {
+                return;
+            }
+
+            __state = new BuyState(session, __0.Inventory.Items.Select(i => i.Id.ToString()).ToHashSet());
+        }
+        catch (Exception ex)
+        {
+            SessionManager.Instance?.LogError($"trader buy (before): {ex}");
+        }
+    }
+
+    [PatchPostfix]
+    public static void Postfix(PmcData __0, MongoId __2, ItemEventRouterResponse __4, BuyState? __state)
+    {
+        if (__state is null || __0?.Inventory?.Items is not { } items || SessionManager.Instance is not { } manager)
+        {
+            return;
+        }
+
+        try
+        {
+            if (__4?.Warnings is { Count: > 0 })
+            {
+                return; // the purchase failed
+            }
+
+            var offers = manager.Data.MerchantOffers.ToDictionary(o => o.StandIn);
+            var bought = items.Where(i => !__state.ItemsBefore.Contains(i.Id.ToString())
+                                          && offers.ContainsKey(i.Template.ToString())).ToList();
+            if (bought.Count == 0)
+            {
+                return;
+            }
+
+            var removed = bought.Select(i => i.Id.ToString()).ToHashSet();
+            items.RemoveAll(i => removed.Contains(i.Id.ToString()));
+            if (__4?.ProfileChanges?.TryGetValue(__2, out var change) == true && change?.Items?.NewItems is { } newItems)
+            {
+                newItems.RemoveAll(i => removed.Contains(i.Id.ToString()));
+            }
+
+            lock (__state.Session)
+            {
+                foreach (var item in bought)
+                {
+                    __state.Session.RecordMerchantOffer(offers[item.Template.ToString()]);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            SessionManager.Instance?.LogError($"trader buy: {ex}");
         }
     }
 }

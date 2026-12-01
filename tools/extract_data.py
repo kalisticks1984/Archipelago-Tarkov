@@ -104,6 +104,9 @@ CRAFT_OFFSET = 200_000
 CONTRACT_OFFSET = 300_000
 # The Lab: one Archipelago item per keycard color, at a spot where that keycard can spawn.
 LABS_CACHE_OFFSET = 400_000
+# Contracts: the Archipelago merchant's offers that are checks (bought for roubles). The option picks how many.
+MERCHANT_OFFER_OFFSET = 500_000
+MERCHANT_OFFER_MAX = 20
 LABS_KEYCARDS = [  # (key, color, keycard template)
     ("black", "Black", "5c1d0f4986f7744bb01837fa"),
     ("green", "Green", "5c1d0dc586f7744baf2e7b79"),
@@ -828,6 +831,13 @@ def main(spt_data_dir: str, out_path: str) -> None:
             "location_id": LOCATION_BASE + LABS_CACHE_OFFSET + n,
         })
 
+    merchant_offer_records = [{
+        "index": n,
+        "name": f"Archipelago Merchant - Offer {n}",
+        "stand_in": STAND_IN_PREFIX + "0ff" + hashlib.sha1(f"archipelago-offer:{n}".encode()).hexdigest()[:15],
+        "location_id": LOCATION_BASE + MERCHANT_OFFER_OFFSET + n,
+    } for n in range(1, MERCHANT_OFFER_MAX + 1)]
+
     contract_records = [{"index": 0, "name": "Contract - Kappa", "location_id": LOCATION_BASE + CONTRACT_OFFSET}]
     contract_records += [{"index": n, "name": f"Contract {n}", "location_id": LOCATION_BASE + CONTRACT_OFFSET + n}
                          for n in range(1, CONTRACT_MAX + 1)]
@@ -991,6 +1001,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
     lines += [f"loc:{r['location_id']}:{r['name']}:{r['recipe']}" for r in craft_records]
     lines += [f"loc:{c['location_id']}:{c['name']}" for c in contract_records]
     lines += [f"loc:{c['location_id']}:{c['name']}:{c['stand_in']}" for c in labs_cache_records]
+    lines += [f"loc:{o['location_id']}:{o['name']}:{o['stand_in']}" for o in merchant_offer_records]
     data_hash = hashlib.sha1("\n".join(sorted(lines)).encode("utf-8")).hexdigest()
 
     data = OrderedDict()
@@ -1019,6 +1030,7 @@ def main(spt_data_dir: str, out_path: str) -> None:
     data["crafts"] = craft_records
     data["contracts"] = contract_records
     data["labs_caches"] = labs_cache_records
+    data["merchant_offers"] = merchant_offer_records
     data["items"] = item_records
     data["merchant"] = merchant
 

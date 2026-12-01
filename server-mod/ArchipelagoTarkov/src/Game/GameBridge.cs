@@ -433,6 +433,14 @@ public class GameBridge(
                 yield return craft.LocationId;
             }
         }
+
+        foreach (var offer in data.MerchantOffers)
+        {
+            if (state.MerchantOffersBought.Contains(offer.Index))
+            {
+                yield return offer.LocationId;
+            }
+        }
     }
 
     public QuestStatusEnum? QuestState(string profileId, string questId)

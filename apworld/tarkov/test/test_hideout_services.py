@@ -56,10 +56,24 @@ class TestMerchantBundles(TarkovTestBase):
         names = line_items()
         for key, steps in merchant["lines"].items():
             self.assertEqual(pool.count(names[key]), len(steps), key)
-        # Every gun but the starter is unlocked by the end.
-        guns = {t for k, steps in merchant["lines"].items() if k.startswith("weapons:") for step in steps for t in step}
-        self.assertEqual(guns | {merchant["starter"]}, {g["tpl"] for g in m["guns"]})
+        # weapons_per_tier 1: each class has up to three steps (cheap, mid, expensive) of one gun each.
+        for key, steps in merchant["lines"].items():
+            if key.startswith("weapons:"):
+                self.assertLessEqual(len(steps), 3, key)
+                self.assertTrue(all(len(step) == 1 for step in steps), key)
         self.assertFalse(any(k.startswith("weapon:") for k in merchant["lines"]))
+        self.assertLessEqual(sum(len(s) for k, s in merchant["lines"].items() if k.startswith("weapons:")), 24)
+        # Ammo only for calibers a gun for sale fires.
+        by_tpl = {g["tpl"]: g for g in m["guns"]}
+        guns = {t for k, steps in merchant["lines"].items() if k.startswith("weapons:") for step in steps for t in step}
+        calibers = {c for t in guns | {merchant["starter"]} for c in by_tpl[t]["calibers"]}
+        self.assertEqual({k[len("ammo:"):] for k in merchant["lines"] if k.startswith("ammo:")},
+                         {c for c in calibers if m["calibers"].get(c, {}).get("tiers")})
+        # Every food step sells something to eat and something to drink.
+        drinks = {f["tpl"] for f in m["food"] if f["drink"]}
+        for step in merchant["lines"]["food"]:
+            self.assertTrue(set(step) & drinks, "a drink")
+            self.assertTrue(set(step) - drinks, "a food")
         for line in ("meds", "armor", "helmets", "carry", "food", "attachments", "keys", "stims"):
             self.assertIn(line, merchant["lines"])
         self.assertEqual([t for step in merchant["lines"]["stims"] for t in step], m["stims"])
@@ -67,21 +81,61 @@ class TestMerchantBundles(TarkovTestBase):
 
 
 class TestMerchantIndividual(TarkovTestBase):
-    options = {"weapon_unlocks": "individual", "contract_count": 200, "extracts_per_map": 3}
+    options = {"weapon_unlocks": "individual", "weapons_per_tier": 2}
 
     def test_one_item_per_gun(self) -> None:
         merchant = self.world.fill_slot_data()["merchant"]
         m = load_data()["merchant"]
-        singles = {k for k in merchant["lines"] if k.startswith("weapon:")}
-        self.assertEqual(len(singles), len(m["guns"]) - 1)
+        singles = [k for k in merchant["lines"] if k.startswith("weapon:")]
+        classes = len(m["weapon_classes"])
+        self.assertGreater(len(singles), classes * 3)
+        self.assertLessEqual(len(singles), classes * 3 * 2)
         pool = _pool_names(self)
         names = line_items()
-        self.assertEqual(pool.count(names[f"weapon:{m['guns'][-1]['tpl']}"]),
-                         0 if m["guns"][-1]["tpl"] == merchant["starter"] else 1)
+        for key in singles:
+            self.assertEqual(pool.count(names[key]), 1, key)
+
+
+class TestWeaponsPerTier(TarkovTestBase):
+    options = {"weapons_per_tier": 3}
+
+    def test_three_per_tier(self) -> None:
+        merchant = self.world.fill_slot_data()["merchant"]
+        rifles = merchant["lines"]["weapons:assaultRifle"]
+        self.assertEqual([len(step) for step in rifles], [3, 3, 3])
+        # Each step is a price third: every gun of a step costs no more than every gun of the next.
+        price = {g["tpl"]: g["price"] for g in load_data()["merchant"]["guns"]}
+        for low, high in zip(rifles, rifles[1:]):
+            self.assertLessEqual(max(price[t] for t in low), min(price[t] for t in high))
+
+
+class TestMerchantOffers(TarkovTestBase):
+    def test_ten_offers(self) -> None:
+        offers = [loc for loc in self.multiworld.get_locations(self.player) if loc.name.startswith("Archipelago Merchant - Offer")]
+        self.assertEqual(len(offers), 10)
+        self.assertEqual(len(self.world.fill_slot_data()["merchant_offers"]), 10)
+        self.assertFalse(self.can_reach_location("Archipelago Merchant - Offer 10"))
+        self.collect_all_but([])
+        self.assertTrue(self.can_reach_location("Archipelago Merchant - Offer 10"))
+
+
+class TestNoMerchantOffers(TarkovTestBase):
+    options = {"merchant_offers": 0}
+
+    def test_none(self) -> None:
+        self.assertFalse(any(loc.name.startswith("Archipelago Merchant") for loc in self.multiworld.get_locations(self.player)))
+        self.assertEqual(self.world.fill_slot_data()["merchant_offers"], [])
+
+
+class TestVanillaQuestsNoOffers(TarkovTestBase):
+    options = {"quest_mode": "vanilla"}
+
+    def test_offers_need_contracts(self) -> None:
+        self.assertFalse(any(loc.name.startswith("Archipelago Merchant") for loc in self.multiworld.get_locations(self.player)))
 
 
 class TestMerchantSmallGame(TarkovTestBase):
-    """Few checks: the lines take bigger steps, but every gun and stock item is still unlocked by the end."""
+    """Few checks: the lines take bigger steps, but every stock item is still unlocked by the end."""
     options = {"contract_count": 40, "kill_milestones": "off", "boss_checks": False, "craftsanity": False}
 
     def test_steps_merged(self) -> None:
@@ -128,3 +182,45 @@ class TestLabsCaches(TarkovTestBase):
         self.collect_by_name([m["item"] for m in load_data()["maps"]])
         self.assertTrue(self.can_reach_location("The Lab - Black Keycard Cache"))
         self.assertTrue(self.world.fill_slot_data()["labs_caches"])
+
+
+class TestAttachmentSteps(TarkovTestBase):
+    """Every attachment step adds, per gun for sale, one optic, one mount and one grip that fit it; the second step's
+    optic is a magnified scope held by that step's mount wherever the gun allows one."""
+
+    def test_sets(self) -> None:
+        merchant = self.world.fill_slot_data()["merchant"]
+        m = load_data()["merchant"]
+        parts = {a["tpl"]: (n, a) for n, a in enumerate(m["attachments"])}
+        guns = {g["tpl"]: g for g in m["guns"]}
+        sets = merchant["attachment_sets"]
+        self.assertEqual(len(sets), len(merchant["lines"]["attachments"]))
+        for_sale = {merchant["starter"]} | {t for k, steps in merchant["lines"].items() if k.startswith("weapons:")
+                                             for step in steps for t in step}
+        for step, chosen in enumerate(sets):
+            self.assertEqual(sorted({t for ts in chosen.values() for t in ts}), merchant["lines"]["attachments"][step])
+            for gun, tpls in chosen.items():
+                self.assertIn(gun, for_sale)
+                kinds = [parts[t][1]["kind"] for t in tpls]
+                self.assertEqual(len(kinds), len(set(kinds)), (gun, kinds))  # at most one of each
+                fits = guns[gun]["fits"]
+                mounts = [parts[t][0] for t in tpls if parts[t][1]["kind"] == "mount"]
+                held = {h for n in mounts for h in m["attachments"][n].get("holds", [])}
+                for t in tpls:
+                    n, a = parts[t]
+                    self.assertTrue(n in fits[a["kind"]] or n in held, (gun, a["kind"], t))
+        # Step 2: an actual scope on its mount, for every gun that can take one.
+        for gun, tpls in sets[1].items():
+            fits = guns[gun]["fits"]
+            possible = any(m["attachments"][o].get("scope") for n in fits["mount"]
+                           for o in m["attachments"][n].get("holds", []))
+            if possible:
+                kinds = {parts[t][1]["kind"]: parts[t] for t in tpls}
+                self.assertTrue(kinds["optic"][1].get("scope"), gun)
+                self.assertIn(kinds["optic"][0], m["attachments"][kinds["mount"][0]]["holds"], gun)
+        # Every gun that can take all three gets all three in every step.
+        for gun in for_sale:
+            fits = guns[gun]["fits"]
+            if fits["mount"] and fits["optic"] and fits["grip"]:
+                for step in sets:
+                    self.assertEqual(len(step[gun]), 3, gun)

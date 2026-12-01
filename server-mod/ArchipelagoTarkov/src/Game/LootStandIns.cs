@@ -4,7 +4,9 @@ using SPTarkov.Server.Core.DI;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
+using SPTarkov.Server.Core.Models.Spt.Config;
 using SPTarkov.Server.Core.Models.Spt.Mod;
+using SPTarkov.Server.Core.Services.Items;
 using SPTarkov.Server.Core.Services.Modding.Custom;
 
 namespace ArchipelagoTarkov.Game;
@@ -16,7 +18,8 @@ namespace ArchipelagoTarkov.Game;
 /// the original item or keeps the stand-in.
 /// </summary>
 [Injectable(InjectionType.Singleton, TypePriority = OnLoadOrder.Preload + 1)]
-public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService customItems) : IOnLoad
+public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService customItems, ItemConfig itemConfig,
+    ItemFilterService itemFilter) : IOnLoad
 {
     /// <summary>
     /// True once every stand-in template is in SPT's item database. Nothing is swapped before that: a client handed an
@@ -29,7 +32,9 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
     {
         try
         {
-            Register(TarkovData.LoadEmbedded());
+            var data = TarkovData.LoadEmbedded();
+            Register(data);
+            KeepOutOfRandomLoot(data);
         }
         catch (Exception ex)
         {
@@ -54,6 +59,7 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
     {
         RegisterCrafts(data);
         RegisterLabsCaches(data);
+        RegisterMerchantOffers(data);
         var created = 0;
         foreach (var loot in data.Loot)
         {
@@ -120,6 +126,87 @@ public class LootStandIns(ISptLogger<LootStandIns> logger, CustomItemService cus
             logger.Error($"[Archipelago] lootsanity: only {created}/{data.Loot.Count} Archipelago Item templates could be " +
                          "added; lootsanity is switched off (no item will be replaced).");
         }
+    }
+
+    /// <summary>
+    /// The stand-ins are ordinary barter items in SPT's item database, so SPT's random loot (airdrops, Fence, the scav
+    /// case, the Cultist circle, random rewards, PMC loot) could pick them. Blacklisting them keeps them to the spots
+    /// the mod puts them in itself: those are added after SPT has generated the raid, so the blacklists don't touch them.
+    /// </summary>
+    private void KeepOutOfRandomLoot(TarkovData data)
+    {
+        var ids = data.Loot.Select(l => l.StandIn)
+            .Concat(data.LabsCaches.Select(c => c.StandIn))
+            .Concat(data.Crafts.Select(c => c.StandIn))
+            .Concat(data.MerchantOffers.Select(o => o.StandIn))
+            .Where(id => id.Length == 24)
+            .Select(id => new MongoId(id))
+            .ToList();
+        itemConfig.Blacklist.UnionWith(ids);
+        itemConfig.RewardItemBlacklist.UnionWith(ids);
+        itemConfig.LootableItemBlacklist.UnionWith(ids);
+        // ItemFilterService copied the config's lists when it was created.
+        itemFilter.AddItemToBlacklistCache(ids);
+        itemFilter.AddItemToLootableBlacklistCache(ids);
+        logger.Info($"[Archipelago] {ids.Count} Archipelago Item templates kept out of SPT's random loot.");
+    }
+
+    /// <summary>True once the Archipelago trader's check offers' items exist.</summary>
+    public static bool MerchantOffersReady { get; private set; }
+
+    private void RegisterMerchantOffers(TarkovData data)
+    {
+        var created = 0;
+        foreach (var offer in data.MerchantOffers)
+        {
+            try
+            {
+                var result = customItems.CreateItemFromClone(new NewItemFromCloneDetails
+                {
+                    ItemTplToClone = new MongoId(BaseTemplate),
+                    ParentId = new MongoId(BaseParent),
+                    NewId = new MongoId(offer.StandIn),
+                    NewItemName = "archipelago_offer",
+                    OverrideProperties = new TemplateItemProperties
+                    {
+                        ExaminedByDefault = true,
+                        CanSellOnRagfair = false,
+                        CanRequireOnRagfair = false,
+                        InsuranceDisabled = true,
+                        IsUnsaleable = true,
+                        QuestItem = false,
+                        BackgroundColor = "violet",
+                        Weight = 0.05,
+                        StackMaxSize = 1,
+                    },
+                    AddToHandbook = true,
+                    HandbookParentId = HandbookParent,
+                    HandbookPriceRoubles = 1,
+                    FleaPriceRoubles = 1,
+                    AddToFleaPriceDb = false,
+                    Locales = new Dictionary<string, LocaleDetails>
+                    {
+                        ["en"] = new()
+                        {
+                            Name = $"Archipelago Item (Offer {offer.Index})",
+                            ShortName = "AP",
+                            Description = "An Archipelago check for sale. Buying it sends the check; the item itself " +
+                                          "goes straight to the multiworld, so nothing lands in your stash.",
+                        },
+                    },
+                }, typeof(LootStandIns).Assembly);
+                if (result.Success)
+                {
+                    created++;
+                }
+            }
+            catch (Exception ex)
+            {
+                logger.Warning($"[Archipelago] merchant offer {offer.Index} failed: {ex.Message}");
+            }
+        }
+
+        MerchantOffersReady = created == data.MerchantOffers.Count && created > 0;
     }
 
     /// <summary>True once the Labs keycard caches' Archipelago items exist.</summary>

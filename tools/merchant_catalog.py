@@ -22,6 +22,10 @@ IRON_SIGHT = "55818ac54bdc2d5b648b456e"
 FOREGRIP = "55818af64bdc2d5b648b4570"
 PISTOL_GRIP = "55818a684bdc2ddd698b456d"
 MOUNT = "55818b224bdc2dde698b456f"
+# Magnified sights: what counts as an actual scope.
+RECEIVER = "55818a304bdc2db5418b457d"
+HANDGUARD = "55818a104bdc2db9688b4569"
+SCOPES = ("55818add4bdc2d5b648b456f", "55818ae44bdc2dde698b456c")  # assault scope, optic scope
 MEDKIT = "5448f39d4bdc2d0a728b4568"
 MEDICAL = "5448f3ac4bdc2dce718b4569"
 DRUGS = "5448f3a14bdc2d27728b4569"
@@ -211,16 +215,23 @@ def extract_merchant(db: str, items: dict, locale: dict, globals_: dict, price_o
         e = items[tpl]["_props"].get("effects_health") or {}
         return sum(max(0, float((e.get(k) or {}).get("value", 0))) for k in ("Energy", "Hydration"))
 
-    food = [{"tpl": t, "restores": restores(t)} for t in items
+    food = [{"tpl": t, "restores": restores(t), "drink": is_a(t, DRINK)} for t in items
             if (is_a(t, FOOD) or is_a(t, DRINK)) and buyable(t) and restores(t) > 0]
     food.sort(key=lambda f: (f["restores"], f["tpl"]))
 
+    def takes_any(tpl, wanted):
+        return any(t in wanted for slot in items[tpl].get("_props", {}).get("Slots", []) or []
+                   for f in slot.get("_props", {}).get("filters", []) for t in f.get("Filter", []))
+
+    optic_tpls = {t for t in items if buyable(t) and is_a(t, SIGHTS) and not is_a(t, IRON_SIGHT)}
     attachments = []
     for tpl in items:
         if not buyable(tpl):
             continue
-        if is_a(tpl, SIGHTS) and not is_a(tpl, IRON_SIGHT):
+        if tpl in optic_tpls:
             kind = "optic"
+        elif (is_a(tpl, RECEIVER) or is_a(tpl, HANDGUARD)) and takes_any(tpl, optic_tpls):
+            kind = "mount"  # a railed dust cover or handguard: how an AK takes a sight
         elif is_a(tpl, MAGAZINE):
             kind = "magazine"
         elif is_a(tpl, FOREGRIP) or is_a(tpl, PISTOL_GRIP):
@@ -229,8 +240,32 @@ def extract_merchant(db: str, items: dict, locale: dict, globals_: dict, price_o
             kind = "mount"
         else:
             continue
-        attachments.append({"tpl": tpl, "kind": kind, "price": price_of.get(tpl, 0)})
+        entry = {"tpl": tpl, "kind": kind, "price": price_of.get(tpl, 0)}
+        if kind == "optic":
+            entry["scope"] = any(is_a(tpl, b) for b in SCOPES)
+        elif kind == "grip":
+            entry["foregrip"] = is_a(tpl, FOREGRIP)
+        attachments.append(entry)
     attachments.sort(key=lambda a: (a["price"], a["tpl"]))
+
+    # What fits each gun, as indices into `attachments`: mounts, optics and grips that go in a slot of the gun or of a
+    # part of its default build; and for every mount, the optics and grips its own slots take.
+    index = {a["tpl"]: n for n, a in enumerate(attachments)}
+
+    def slot_takes(tpl):
+        return {t for slot in items.get(tpl, {}).get("_props", {}).get("Slots", []) or []
+                for f in slot.get("_props", {}).get("filters", []) for t in f.get("Filter", [])}
+
+    for a in attachments:
+        if a["kind"] == "mount":
+            a["holds"] = sorted(index[t] for t in slot_takes(a["tpl"])
+                                if t in index and attachments[index[t]]["kind"] in ("optic", "grip"))
+    for g in guns:
+        takes = set()
+        for part in {g["tpl"], *(i["_tpl"] for i in preset_items(g["tpl"]))}:
+            takes |= slot_takes(part)
+        fits = sorted(index[t] for t in takes if t in index and attachments[index[t]]["kind"] != "magazine")
+        g["fits"] = {kind: [n for n in fits if attachments[n]["kind"] == kind] for kind in ("mount", "optic", "grip")}
 
     headsets = [t for t in items if is_a(t, HEADPHONES) and buyable(t)]
     headsets.sort(key=lambda t: (price_of.get(t, 0), t))

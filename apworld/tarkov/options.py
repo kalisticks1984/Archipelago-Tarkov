@@ -197,11 +197,35 @@ class WeaponUnlocks(Choice):
 
     bundles: one item per weapon class (Assault Rifle Unlock, SMG Unlock...); each copy adds the next few guns of
     that class.
-    individual: one item per gun (AK-74U Unlock...): about 145 items, so it needs a game with many checks."""
+    individual: one item per gun (AK-74U Unlock...).
+    Weapons Per Tier sets how many guns there are."""
     display_name = "Weapon Unlocks"
     option_bundles = 0
     option_individual = 1
     default = 0
+
+
+class WeaponsPerTier(Range):
+    """Contracts only: how many guns of each weapon class the Archipelago trader can sell per tier.
+
+    Each class (Pistol, SMG, Assault Rifle...) is split by price into three tiers: cheap, mid and expensive. This many
+    random guns of each tier are picked. With bundles, each copy of a class's unlock (Assault Rifle Unlock...) adds
+    the next tier; with individual, every picked gun is its own unlock. Only the calibers of picked guns get
+    Progressive Ammo items. 1 is about 24 guns; 3 is about 70."""
+    display_name = "Weapons Per Tier"
+    range_start = 1
+    range_end = 10
+    default = 1
+
+
+class MerchantOffers(Range):
+    """Contracts only: how many offers the Archipelago trader sells as checks, for 1,000,000 roubles each. Buying
+    one sends its check, which can hold any item of the multiworld. The logic expects a higher player level for each
+    next offer."""
+    display_name = "Merchant Offers"
+    range_start = 0
+    range_end = 20
+    default = 10
 
 
 class ShopRandomizer(Choice):
@@ -349,6 +373,8 @@ class TarkovOptions(PerGameCommonOptions):
     lootsanity_progression: LootsanityProgression
     craftsanity: Craftsanity
     weapon_unlocks: WeaponUnlocks
+    weapons_per_tier: WeaponsPerTier
+    merchant_offers: MerchantOffers
     gear_logic: GearLogic
     labs_caches: LabsCaches
     shop_randomizer: ShopRandomizer

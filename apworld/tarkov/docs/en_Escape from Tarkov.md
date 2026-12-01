@@ -24,8 +24,9 @@ This world is played on **SPT 4.1.6** (Single Player Tarkov), which runs on the 
   offers a line of contracts written for your seed, ending with the Kappa contract. With `quest_mode: vanilla` you play
   Tarkov's own quests instead.
 - **With contracts, the Archipelago trader is the only trader.** It starts with a pistol (magazines and ammo), an
-  AI-2, a bandage and a splint. Guns (in class bundles or one per gun) and Progressive stock for ammo per caliber,
-  meds, armor, helmets, backpacks, food, attachments, keys, stims and headsets are items.
+  AI-2, a bandage and a splint. Guns (a few per weapon class and price tier, in class bundles or one per gun) and
+  Progressive stock for ammo per caliber, meds, armor, helmets, backpacks, food, attachments, keys, stims and headsets
+  are items. It also sells Archipelago checks for 1,000,000 roubles each (`merchant_offers`).
 - Everything else about Tarkov stays the same: loot and AI.
 
 ## What is a check?
@@ -45,8 +46,10 @@ This world is played on **SPT 4.1.6** (Single Player Tarkov), which runs on the 
   you die) to send the check. You don't get the original item.
 - Craftsanity (on by default): the first craft of each Workbench recipe. That first craft gives an Archipelago item
   named after the check instead of its product.
+- With contracts: buying one of the Archipelago trader's offers (10 by default, `merchant_offers`) for 1,000,000
+  roubles.
 
-Traders' shops can also be randomized (`shop_randomizer`); what you buy is never a check.
+Traders' shops can also be randomized (`shop_randomizer`); apart from those offers, what you buy is never a check.
 
 ## What items can I receive?
 

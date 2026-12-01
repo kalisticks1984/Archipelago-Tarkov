@@ -233,6 +233,25 @@ public sealed partial class ApSession
     public string? CraftProductShown(string recipeId) =>
         CraftTarget(recipeId) is { StandIn.Length: 24 } craft ? craft.StandIn : null;
 
+    // ------------------------------------------------------------------ the Archipelago merchant's check offers
+    /// <summary>The offers this slot still sells as checks (contracts, option merchant_offers).</summary>
+    public List<MerchantOfferDef> MerchantOffersForSale() =>
+        Active && ContractsMode
+            ? _data.MerchantOffers.Where(o => State.SlotLocations.Contains(o.LocationId) && !State.Checked.Contains(o.LocationId)
+                                              && !State.MerchantOffersBought.Contains(o.Index)).ToList()
+            : [];
+
+    /// <summary>An offer's Archipelago Item was bought (and taken away again): record its check.</summary>
+    public void RecordMerchantOffer(MerchantOfferDef offer)
+    {
+        if (State.MerchantOffersBought.Add(offer.Index))
+        {
+            _dirty = true;
+            _merchantRefresh = true;
+            Say($"Bought {offer.Name.Replace("Archipelago Merchant - ", "Archipelago offer ")}: its check goes to the multiworld.");
+        }
+    }
+
     // ------------------------------------------------------------------ The Lab: keycard caches
     /// <summary>The Labs keycard caches this slot still has to find (only on The Lab).</summary>
     public List<LabsCacheDef> LabsCachesToPlace(string? mapKey) =>
