@@ -15,10 +15,42 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 - **Locked progression:** the ten maps (Ground Zero to The Lab), the seven main traders (Prapor, Therapist, Skier,
   Peacekeeper, Mechanic, Ragman, Jaeger) and the Flea Market are items. Locked maps disappear from the map screen and
   transits to them are switched off.
-- **432 checks** with the default options: every main-trader quest that can be completed reliably on a fresh
-  profile (364), every hideout area level (58), and one PMC extraction per map (up to five per map: 472 checks).
-- **Goals:** a number of quests, Fence's *Collector* (Kappa), or extracting from every map.
-- **Items:** maps, traders, Flea Market access, experience, trader reputation, money, and crates of weapons, armor,
+- **Archipelago contracts (default):** Tarkov's quests are replaced by a line of contracts from the Archipelago
+  trader, written for your seed and ordered so your items make each one possible. Kill, boss, survive and hand-in
+  jobs that pay XP, roubles and trader standing. The line ends with the Kappa contract, which rewards the Kappa
+  container and is the goal. 125 contracts by default (vanilla Kappa takes 254 quests), 40 to 200 if you like.
+- **One trader:** with contracts, every other trader is locked. The Archipelago trader starts with a pistol, an AI-2,
+  a bandage and a splint; guns (a few per weapon class and price tier, in class bundles or one by one) and
+  Progressive stock for ammo per caliber, meds, armor, helmets, backpacks, food, attachments, keys, stims and
+  headsets are items. It also sells 10 Archipelago checks for 1,000,000 roubles each.
+- **Gear logic (contracts):** boss kills, PMC hunts and late contracts wait until the Archipelago trader sells the
+  armor, ammo and meds for them, so gun, ammo, armor and med unlocks are progression.
+- **Labs keycard caches:** one Archipelago item per keycard color (Black, Green, Red, Yellow, Violet, Residential),
+  where that keycard can spawn.
+- **What every check sends:** the tracker, the contracts and the Workbench say what each check gives and to whom.
+- **Hideout:** fully built when you link; Workbench crafts are checks (craftsanity, on by default) and every craft is
+  instant. The Flea Market is always closed.
+- **222 checks** with the default options: 125 contracts and the Kappa contract (126), the first craft of each
+  Workbench recipe (65), one PMC extraction per map (10), Scav and PMC kill totals (8) and the first kill of each
+  boss (13).
+- **Vanilla quests instead (`quest_mode: vanilla`):** every main-trader quest that can be completed reliably on a
+  fresh profile is a check (364; 453 checks in all with the other defaults).
+- **Lootsanity (optional):** pick item categories, and every item type in them is a check (up to ~3,200). The first
+  spawn of an unchecked type in each raid is an *Archipelago Item*; extract with it to send the check. You never get
+  the original item. The client plugin shows these as a 3D Archipelago token,
+  with the Archipelago symbol as their icon.
+- **Insurance and healing:** the Archipelago trader insures and heals in both quest modes; YAML options switch either
+  off and scale the insurance price. Barters (trades paid with items) are removed unless `trader_barters` is on.
+- **Kit grace raids:** with `starting_kit: replace`, dying in your first 5 PMC raids keeps your gear.
+- **Randomized shops (optional):** the main traders sell random items of about the same value, from the same category
+  or anything, with a share of offers in stock, random purchase limits by value tier and loyalty level, fixed for the
+  seed or rerolled at every restock. Not checks.
+- **Tracker (client plugin):** F8 or the Tasks screen shows the checks left on each map, and where this raid's
+  Archipelago Items are.
+- **Goals:** the Kappa contract; or, with vanilla quests, a number of quests, Fence's *Collector* (Kappa),
+  extracting from every map, or killing every boss.
+- **Items:** maps; with contracts, the Archipelago trader's gun unlocks and Progressive stock; with vanilla quests,
+  traders; experience, trader reputation, money, and crates of weapons, armor,
   medicine, ammo, keys, stims, barter goods and provisions. Traps: Fence Grudge, Exhaustion, Scav Cooldown.
 - **Random starting kit (optional):** a weapon with matching ammo and magazines, armor, rig, backpack, meds, food and
   money rolled from the seed, on top of or instead of your starting stash, in three quality levels.
@@ -34,7 +66,7 @@ SPT only. It has nothing to do with the official PvE or PvP modes and must never
 
 ## Status
 
-Early release (v2.0.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
+Early release (v3.3.0). Everything is tested against a real SPT 4.1.6 server and a real Archipelago server, with a
 script that makes the same requests as the game client, but it hasn't had a full in-game playthrough yet. Please
 [open an issue](https://github.com/Pegzzzz/Archipelago-Tarkov/issues) with your newest `SPT_Runtime\user\logs\spt` file if
 something goes wrong.

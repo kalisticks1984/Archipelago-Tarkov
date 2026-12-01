@@ -100,7 +100,9 @@ public class LootPools(
 
             if (itemHelper.IsOfBaseclass(tpl, BaseClasses.WEAPON))
             {
-                if (!itemHelper.IsOfBaseclass(tpl, BaseClasses.SPECIAL_WEAPON) && presetHelper.GetDefaultPreset(tpl) is not null
+                // Grenade launchers are no starting gun, and their grenades don't stack.
+                if (!itemHelper.IsOfBaseclass(tpl, BaseClasses.SPECIAL_WEAPON) && !itemHelper.IsOfBaseclass(tpl, GrenadeLauncher)
+                    && presetHelper.GetDefaultPreset(tpl) is not null
                     && price is >= 5_000 and <= 200_000)
                 {
                     pools["weapon"].Add(tpl);
@@ -227,7 +229,6 @@ public class LootPools(
     // ------------------------------------------------------------------ starting kit
     private static readonly (double Min, double Max)[] WeaponPrice = [(5_000, 35_000), (25_000, 90_000), (70_000, 200_000)];
     private static readonly int[] BodyArmorClass = [2, 3, 4];
-    private static readonly double[] HelmetChance = [0, 0.5, 1];
     private static readonly int[] Rounds = [90, 150, 240];
     private static readonly int[] SpareMagazines = [1, 2, 3];
     private static readonly int[] MedsCount = [2, 3, 5];
@@ -241,9 +242,15 @@ public class LootPools(
         _ => 1,
     };
 
+    /// <summary>Starting kits have this many full sets of gear; the quality only sets their tier.</summary>
+    public const int KitSets = 3;
+    private static readonly MongoId Cms = new("5d02778e86f774203e7dedbe");
+    private static readonly MongoId Salewa = new("544fb45d4bdc2dee738b4568");
+
     /// <summary>
-    /// A random starting kit: a weapon with spare magazines and matching ammo, body armor, maybe a helmet, a rig,
-    /// a backpack, meds, food and roubles. Every piece is optional: whatever the database can't supply is skipped.
+    /// A random starting kit: three sets of gear of the quality's tier (a weapon with spare magazines and matching
+    /// ammo, body armor, a helmet, a rig, a backpack, meds and food), 3 CMS kits, 3 Salewa kits and roubles. Every
+    /// piece is optional: whatever the database can't supply is skipped.
     /// </summary>
     public List<Item> CreateStartingKit(string? quality, Random rng, out List<string> contents)
     {
@@ -251,7 +258,29 @@ public class LootPools(
         var data = Data;
         var items = new List<Item>();
         contents = [];
+        for (var set = 0; set < KitSets; set++)
+        {
+            AddGearSet(data, tier, rng, items, contents);
+        }
 
+        foreach (var med in new[] { Cms, Salewa })
+        {
+            for (var i = 0; i < 3; i++)
+            {
+                items.AddRange(CreateItem(med, 1));
+            }
+
+            contents.Add($"3x {Name(med)}");
+        }
+
+        var roubles = rng.Next(RoubleRange[tier].Min, RoubleRange[tier].Max + 1) * 1000;
+        items.AddRange(CreateItem(Money.ROUBLES, roubles));
+        contents.Add($"{roubles:N0} roubles");
+        return items;
+    }
+
+    private void AddGearSet(Catalog data, int tier, Random rng, List<Item> items, List<string> contents)
+    {
         // Weapon, magazines, ammo
         var weapon = PickInBand(data.Weapons, WeaponPrice[tier], rng) ?? PickAny(data.Weapons, rng);
         if (weapon is not null)
@@ -287,14 +316,11 @@ public class LootPools(
             contents.Add($"{Name(armor.Tpl)} (class {armor.ArmorClass})");
         }
 
-        if (rng.NextDouble() < HelmetChance[tier])
+        var helmet = PickArmor(data.Helmets, tier + 1, rng);
+        if (helmet is not null)
         {
-            var helmet = PickArmor(data.Helmets, tier + 1, rng);
-            if (helmet is not null)
-            {
-                items.AddRange(CreateItem(helmet.Tpl, 1));
-                contents.Add($"{Name(helmet.Tpl)} (class {helmet.ArmorClass})");
-            }
+            items.AddRange(CreateItem(helmet.Tpl, 1));
+            contents.Add($"{Name(helmet.Tpl)} (class {helmet.ArmorClass})");
         }
 
         foreach (var list in new[] { data.Rigs, data.Backpacks })
@@ -309,12 +335,6 @@ public class LootPools(
 
         AddSome(data.Meds, MedsCount[tier], tier, rng, items, contents);
         AddSome(data.Food, FoodCount[tier], 1, rng, items, contents);
-
-        var roubles = rng.Next(RoubleRange[tier].Min, RoubleRange[tier].Max + 1) * 1000;
-        items.AddRange(CreateItem(Money.ROUBLES, roubles));
-        contents.Add($"{roubles:N0} roubles");
-
-        return items;
     }
 
     private Candidate? PickMagazine(Catalog data, Candidate weapon, Random rng)
@@ -391,6 +411,9 @@ public class LootPools(
     private string Name(MongoId tpl) => itemHelper.GetItemName(tpl) ?? tpl.ToString();
 
     /// <summary>Create one item (with its default preset if it has one) or a stack.</summary>
+    private static readonly MongoId GrenadeLauncher = new("5447bedf4bdc2d87278b4568");
+    private const int MaxSeparateCopies = 30;
+
     public List<Item> CreateItem(MongoId tpl, int stackCount)
     {
         var preset = presetHelper.GetDefaultPreset(tpl);
@@ -418,9 +441,21 @@ public class LootPools(
             Upd = itemHelper.GenerateUpdForItem(template.Value),
         };
 
-        if (itemHelper.IsOfBaseclass(tpl, BaseClasses.AMMO_BOX) || (template.Value.Properties?.StackMaxSize ?? 1) <= 1 || stackCount <= 1)
+        if (itemHelper.IsOfBaseclass(tpl, BaseClasses.AMMO_BOX) || stackCount <= 1)
         {
             return [root];
+        }
+
+        if ((template.Value.Properties?.StackMaxSize ?? 1) <= 1)
+        {
+            // Doesn't stack: that many separate items (a few at most).
+            var copies = new List<Item> { root };
+            for (var i = 1; i < Math.Min(stackCount, MaxSeparateCopies); i++)
+            {
+                copies.Add(new Item { Id = new MongoId(), Template = tpl, Upd = itemHelper.GenerateUpdForItem(template.Value) });
+            }
+
+            return copies;
         }
 
         root.Upd ??= new Upd();

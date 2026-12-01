@@ -352,6 +352,15 @@ public sealed class ApClient : IDisposable
             ["locations"] = new JsonArray(locations.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()),
         };
 
+    /// <summary>Ask what items these locations hold (no hints are created).</summary>
+    public static JsonObject LocationScoutsPacket(IEnumerable<long> locations) =>
+        new()
+        {
+            ["cmd"] = "LocationScouts",
+            ["locations"] = new JsonArray(locations.Select(l => (JsonNode?)JsonValue.Create(l)).ToArray()),
+            ["create_as_hint"] = 0,
+        };
+
     public static JsonObject StatusPacket(int status) => new() { ["cmd"] = "StatusUpdate", ["status"] = status };
 
     public static JsonObject SayPacket(string text) => new() { ["cmd"] = "Say", ["text"] = text };
